@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Convert shows your deposit address, its QR code and the Copy button as soon as the screen opens, also without a connection to the node. While the balance is being checked the screen says so instead of showing zero, and when the check fails a notice in the balance card explains it and offers to try again."
+  "text": "Convert shows your deposit address and QR code right away, even offline, and reports a failed balance check instead of showing zero."
 }

@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Dialogs open with the cursor in the first field, keep keyboard focus inside, close on Escape and return focus to the button that opened them. A click outside no longer closes a dialog with a form, and a dialog stays open while its operation is running."
+  "text": "Dialogs keep keyboard focus inside, close on Escape and no longer close on an outside click while you fill in a form."
 }

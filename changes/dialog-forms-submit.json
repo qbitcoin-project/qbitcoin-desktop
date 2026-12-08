@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Dialogs with a form now submit on Enter. After a failed attempt the dialog says what went wrong and puts the cursor back in the field to fix, and the keyboard stays inside the dialog when a secret is shown or hidden. Renaming a wallet reports a failure instead of doing nothing, and the minimum password length is always visible."
+  "text": "Dialogs in Settings submit on Enter and say what went wrong after a failed attempt."
 }

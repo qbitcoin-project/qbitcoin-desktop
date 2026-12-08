@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Each node in Settings now has its own Use button, and the node in use is marked. Editing or removing a node no longer switches the wallet to it, both actions work from the keyboard, and a failed switch is reported instead of being ignored."
+  "text": "Each node in Settings has its own Use button; editing or removing a node no longer switches the wallet to it."
 }

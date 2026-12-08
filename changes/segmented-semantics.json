@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Segmented switches now behave the way screen readers announce them. Choices in dialogs are radio buttons: one Tab stop, arrow keys change the choice. The Convert direction and the Receive address type are real tabs with arrow-key navigation. The network switch in Settings is a group of buttons that marks the current network. In high-contrast mode the selected segment keeps a visible border."
+  "text": "Segmented switches are announced to screen readers as radio buttons, tabs or button groups and follow the matching keyboard rules."
 }

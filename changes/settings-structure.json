@@ -3,5 +3,5 @@
   "scope": "shared",
   "type": "fixed",
   "bump": "patch",
-  "text": "Screen readers can now move through Settings by headings and lists, and every screen marks its content as the main region. The rename, remove and edit buttons name the wallet or contact they act on. The keyboard focus ring is drawn in the full accent colour and is easier to see, above all in the light theme."
+  "text": "Screen readers can move through Settings by headings and lists, and the keyboard focus ring is easier to see."
 }
