@@ -179,7 +179,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
           </div>
         )}
 
-        <Modal open={allOpen} onClose={() => setAllOpen(false)} title="Your addresses" subtitle="Copy any address, or show one here." width={460}>
+        <Modal open={allOpen} lightDismiss onClose={() => setAllOpen(false)} title="Your addresses" subtitle="Copy any address, or show one here." width={460}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 8, maxHeight: 380, overflow: 'auto' }}>
             {all.map((a) => {
               const showing = a.address === address

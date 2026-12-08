@@ -40,6 +40,7 @@ async function addSeed(page: Page, passphrase: string) {
 }
 async function openReveal(page: Page, key = false) {
   await page.getByRole('button', { name: 'Reveal', exact: true }).click()
+  await expect(page.getByLabel('Wallet password', { exact: true })).toBeFocused()
   await page.getByLabel('Wallet password', { exact: true }).fill(PASSWORD)
   await focusApp(page)
   await page.getByRole('dialog').getByRole('button', { name: key ? 'Show private key' : 'Show recovery phrase', exact: true }).click()

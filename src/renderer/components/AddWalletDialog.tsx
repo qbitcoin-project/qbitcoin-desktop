@@ -124,7 +124,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
         ? 'Import a single private key — one fixed address, stored encrypted on this device'
         : "Follow a wallet's balance without its keys"
   return (
-    <Modal open onClose={close} title="Add wallet" subtitle={subtitle} width={460} footer={footer}>
+    <Modal open busy={busy} onClose={close} title="Add wallet" subtitle={subtitle} width={460} footer={footer}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
         <Segmented options={MODES} value={mode} onChange={changeMode} ariaLabel="Wallet type" />
         <TextField label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={mode === 'seed' ? 'e.g. Savings' : 'e.g. Cold vault'} aria-label="Wallet name" />

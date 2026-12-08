@@ -182,7 +182,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
           : undefined
 
   return (
-    <Modal open onClose={close} title="Send from a key" subtitle={subtitle} width={470} footer={footer}>
+    <Modal open busy={busy && step !== 'key'} onClose={close} title="Send from a key" subtitle={subtitle} width={470} footer={footer}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
         {step === 'key' && (
           <>

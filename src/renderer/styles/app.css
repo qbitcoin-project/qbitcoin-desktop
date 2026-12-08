@@ -844,30 +844,33 @@ textarea.field {
   background: var(--well);
 }
 
-/* Modal: fixed full-window backdrop + centered elevated card. The card never
+/* Modal: a native modal dialog, centered in the top layer. The card never
    grows past the window: its body scrolls while the header and footer stay. */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: safe center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(8, 8, 6, 0.5);
-}
 .modal-card {
-  display: flex;
-  flex-direction: column;
-  max-height: 100%;
+  width: var(--modal-width);
+  max-width: calc(100vw - 48px);
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
   background: var(--card-el);
+  color: inherit;
   border: 1px solid var(--border-s);
   border-radius: 16px;
   box-shadow: var(--shadow);
-  overflow: clip;
+  overflow: hidden;
+  overscroll-behavior: contain;
   animation: qpop 0.16s ease;
   /* A tall card reaches into the titlebar's drag strip; keep it clickable. */
   -webkit-app-region: no-drag;
+}
+.modal-card[open] {
+  display: flex;
+  flex-direction: column;
+}
+.modal-card::backdrop {
+  background: rgba(8, 8, 6, 0.5);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .modal-head {
   flex: none;
@@ -876,7 +879,12 @@ textarea.field {
   gap: 11px;
   padding: 18px 20px 10px;
 }
+.modal-heading {
+  flex: 1;
+  min-width: 0;
+}
 .modal-title {
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--ink-900);
@@ -902,8 +910,15 @@ textarea.field {
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-.modal-close:hover {
+.modal-close:hover:not(:disabled) {
   background: var(--well);
+}
+.modal-close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.modal-close svg {
+  pointer-events: none;
 }
 .modal-body {
   flex: 1 1 auto;

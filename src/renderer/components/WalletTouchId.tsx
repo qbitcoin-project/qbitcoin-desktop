@@ -115,7 +115,7 @@ export function TouchIdSettings() {
       </div>
       {!dialog && error && <p role="alert">{error}</p>}
     </div>
-    <Modal open={dialog !== null} title={dialog === 'disable' ? 'Turn off Touch ID' : dialog === 'repair' ? 'Set up Touch ID again' : 'Unlock with Touch ID'} onClose={close} width={420}
+    <Modal open={dialog !== null} title={dialog === 'disable' ? 'Turn off Touch ID' : dialog === 'repair' ? 'Set up Touch ID again' : 'Unlock with Touch ID'} busy={operation.busy} onClose={close} width={420}
       footer={<>
         <Button variant="secondary" disabled={operation.busy} onClick={close}>Cancel</Button>
         <Button disabled={operation.busy || !password} onClick={() => { if (dialog) void act(dialog) }}>
@@ -124,7 +124,7 @@ export function TouchIdSettings() {
       </>}>
       <p>{dialog === 'disable' ? 'Touch ID is unavailable. Enter your wallet password to turn it off.' :
         'Any fingerprint currently enrolled in your Mac account can unlock this wallet. Confirm your wallet password to enable Touch ID.'}</p>
-      <PasswordField autoFocus autoComplete="current-password" label="Wallet password" value={password} disabled={operation.busy}
+      <PasswordField autoComplete="current-password" label="Wallet password" value={password} disabled={operation.busy}
         onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && password && dialog) void act(dialog) }} />
       {error && <p role="alert">{error}</p>}
     </Modal>

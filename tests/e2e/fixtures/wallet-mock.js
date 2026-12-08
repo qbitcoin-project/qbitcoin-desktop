@@ -64,6 +64,12 @@ const methods = {
   nodeStatus: () => ({ url: '', reachable: false }),
   getSnapshot: () => null,
   listWallets: () => wallets,
+  renameWallet: async (id, label) => {
+    if (query.has('rename-hold')) await new Promise((resolve) => { window.walletUiTest.releaseRename = resolve })
+    wallets.find((w) => w.id === id).label = label
+    return wallets.map((w) => ({ ...w }))
+  },
+  exportPublicData: (id) => ({ walletId: id, kind: 'descriptor', network: 'mainnet', text: 'watch-test-descriptor' }),
   getSummary: () => ({ balanceAtomic: '100000000', addressCount: 1, ...(query.has('staking') ? { delegatedAtomic: '10090000', ordinaryAtomic: '89910000' } : {}) }),
   getHistory: () => ({ items: query.has('notes') ? [{ ...transaction }] : [], hasMore: false }),
   getTxDetail: () => ({ txid: transaction.txid, confirmations: 10, sizeBytes: 200, totalInAtomic: '100001000', totalOutAtomic: '100000000', feeAtomic: '1000', inputs: [],

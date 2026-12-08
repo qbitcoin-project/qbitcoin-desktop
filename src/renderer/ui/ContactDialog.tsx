@@ -96,7 +96,7 @@ export function ContactDialog({
   )
 
   return (
-    <Modal open={open} onClose={onClose} title={title} width={420} footer={footer}>
+    <Modal open={open} busy={busy} onClose={onClose} title={title} width={420} footer={footer}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alice" aria-label="Contact name" />
         <TextField

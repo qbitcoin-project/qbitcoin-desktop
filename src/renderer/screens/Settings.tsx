@@ -218,9 +218,8 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
   return (
     <Modal
       open={open}
-      onClose={() => {
-        if (!busy) close()
-      }}
+      busy={busy}
+      onClose={close}
       title="Add a public node"
       subtitle="A community-hosted Esplora REST endpoint. It is checked before being added and joins the failover list."
       footer={
@@ -383,9 +382,8 @@ function NetworkRow({ network }: { network?: 'mainnet' | 'testnet' }) {
       />
       <Modal
         open={target !== null}
-        onClose={() => {
-          if (!switching) setTarget(null)
-        }}
+        busy={switching}
+        onClose={() => setTarget(null)}
         title={`Switch to ${target === 'testnet' ? 'Testnet' : 'Mainnet'}?`}
         subtitle="The app will restart on the selected network."
         footer={
@@ -487,7 +485,7 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
   )
 
   return (
-    <Modal open={open} onClose={onClose} title="Your own node" subtitle={`Point the wallet at your own Esplora REST node (e.g. a local ${brand.assetName} node)`} width={460} footer={footer}>
+    <Modal open={open} busy={busy} onClose={onClose} title="Your own node" subtitle={`Point the wallet at your own Esplora REST node (e.g. a local ${brand.assetName} node)`} width={460} footer={footer}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 4 }}>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-500)', lineHeight: 1.5 }}>The node is checked before switching. Your node fully replaces the public one — no fallback. Enable the REST API on your node (port {brand.nodeRestPort}).</p>
         <TextField label="Node URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`http://127.0.0.1:${String(brand.nodeRestPort)}`} aria-label="Node URL" mono />
@@ -568,13 +566,6 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
   })
   const isKey = active.kind === 'key'
   const close = (): void => { access.controller.stop('closed'); onClose() }
-  const closeRef = useRef(close)
-  closeRef.current = close
-  useEffect(() => {
-    const escape = (event: KeyboardEvent): void => { if (event.key === 'Escape') closeRef.current() }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [])
   async function reveal(): Promise<void> {
     if (pending.current || !pw) return
     pending.current = true
@@ -689,7 +680,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   )
 
   return (
-    <Modal open onClose={close} title="Change password" width={420} footer={footer}>
+    <Modal open busy={busy} onClose={close} title="Change password" width={420} footer={footer}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 4 }}>
         <PasswordField label="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" aria-label="Current password" />
         <div>
@@ -729,7 +720,7 @@ function ExportPublicDialog({ active, onClose }: { active: WalletInfo; onClose: 
     } catch { if (current === generation.current) setError('Could not copy the public data.') }
   }
   const addresses = data?.kind === 'addresses'
-  return <Modal open onClose={onClose} title={addresses ? 'Watch addresses' : 'Watch descriptor'}
+  return <Modal open lightDismiss onClose={onClose} title={addresses ? 'Watch addresses' : 'Watch descriptor'}
     subtitle={active.label} width={460} footer={<>
       <Button variant="secondary" style={{ flex: 1 }} onClick={onClose}>Close</Button>
       <Button style={{ flex: 1 }} disabled={!data} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</Button>
@@ -859,7 +850,7 @@ function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onC
   )
 
   return (
-    <Modal open={target !== null} onClose={onClose} title="Rename wallet" width={400} footer={footer}>
+    <Modal open={target !== null} busy={busy} onClose={onClose} title="Rename wallet" width={400} footer={footer}>
       <div style={{ paddingBottom: 4 }}>
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Wallet name" />
       </div>
@@ -904,7 +895,7 @@ function RemoveWalletModal({ target, onClose }: { target: WalletInfo | null; onC
   // loses access to the funds, so both get the warning tone and wording.
   const holdsKeys = target?.kind === 'seed' || target?.kind === 'key'
   return (
-    <Modal open={target !== null} onClose={onClose} title={title} width={420} footer={footer}>
+    <Modal open={target !== null} busy={busy} onClose={onClose} title={title} width={420} footer={footer}>
       <div style={{ paddingBottom: 4 }}>
         <p style={{ margin: 0, fontSize: 13.5, color: holdsKeys ? 'var(--warning)' : 'var(--ink-700)', lineHeight: 1.5 }}>
           {target?.kind === 'seed'
