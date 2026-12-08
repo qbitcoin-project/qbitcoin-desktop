@@ -14,7 +14,10 @@ if (query.has('accounts')) wallets.push({ id: 'imported', label: 'Imported key',
 const calls = []
 const customNodes = []
 const contacts = []
-const nodeSettings = () => ({ network: 'mainnet', selected: 'public', publicNodes: [], customNodes: customNodes.map((node) => ({ ...node })), tor: false, hasAuth: false })
+const publicNodes = query.has('nodes') ? [{ name: 'Node A', url: 'https://a.example', operator: 'Test operator' }] : []
+if (query.has('nodes')) customNodes.push({ url: 'https://c.example', name: 'Node C' })
+const nodes = { selected: 'public', ownUrl: query.has('nodes') ? 'http://own.example:8080' : undefined, selectedCustomUrl: undefined }
+const nodeSettings = () => ({ network: 'mainnet', selected: nodes.selected, publicNodes, selectedPublicUrl: publicNodes[0]?.url, ownUrl: nodes.ownUrl, selectedCustomUrl: nodes.selectedCustomUrl, customNodes: customNodes.map((node) => ({ ...node })), tor: false, hasAuth: false })
 let submissions = 0
 let unresolved = query.get('submission') === 'existing'
 const transaction = { txid: 'ab'.repeat(32), direction: 'in', amountAtomic: '100000000', feeAtomic: '1000', confirmed: true, blockTime: 1700000000 }
@@ -64,6 +67,25 @@ window.walletUiTest.stakingAddresses = stakingAddresses
 const stakingSnapshot = () => stakingRead ? { addresses: stakingAddresses, operations: stakingOperations, chainActivity: stakingChainActivity, refreshedAt: Date.now() } : { addresses: [], operations: stakingOperations }
 const methods = {
   getNode: () => nodeSettings(),
+  selectNode: (kind, url) => {
+    if (query.has('node-fail') && kind === 'own') throw new Error('Test node failure')
+    nodes.selected = kind
+    if (kind === 'custom') nodes.selectedCustomUrl = url
+    return nodeSettings()
+  },
+  removeCustomNode: (url) => {
+    customNodes.splice(customNodes.findIndex((node) => node.url === url), 1)
+    if (nodes.selected === 'custom' && nodes.selectedCustomUrl === url) Object.assign(nodes, { selected: 'public', selectedCustomUrl: undefined })
+    return nodeSettings()
+  },
+  setOwnNode: (url) => {
+    Object.assign(nodes, { ownUrl: url, selected: 'own' })
+    return nodeSettings()
+  },
+  clearOwnNode: () => {
+    Object.assign(nodes, { ownUrl: undefined, selected: nodes.selected === 'own' ? 'public' : nodes.selected })
+    return nodeSettings()
+  },
   addCustomNode: (url, name) => {
     if (url.includes('unreachable')) throw new Error('Could not reach that node.')
     customNodes.push({ url, name })

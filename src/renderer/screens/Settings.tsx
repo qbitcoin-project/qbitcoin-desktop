@@ -1,5 +1,5 @@
 import { TouchIdSettings, refreshTouchId } from '../components/WalletTouchId'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Contact, NodeKind, NodeSettings, WalletBackup, WalletInfo, WalletPublicData } from '../../shared/protocol'
 import { PrivacyNote, SensitiveContent } from '../components/SensitiveContent'
 import { RecoveryPhrase } from '../components/RecoveryPhrase'
@@ -12,7 +12,8 @@ import { AddWalletDialog } from '../components/AddWalletDialog'
 import { setAdvancedMode, useAdvancedMode } from '../lib/prefs'
 import { wallet } from '../lib/wallet'
 import { networkLabel, nodeDotColor, nodeSyncPercent, pollNode, probeNode, resetWalletData, setContacts as cacheSetContacts, setWallets, useActiveWallet, useAddressPlaceholder, useContacts, useNodeStatus, useWallets, type NodeStatusSnapshot } from '../lib/walletData'
-import { Button, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, Segmented, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
+import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, Segmented, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
+import './Settings.css'
 
 // Settings: network status, device security, selected-wallet backup, and contacts.
 // Secret backups require fresh password authentication. Every key operation
@@ -72,7 +73,12 @@ function NetworkCard() {
   const [settings, setSettings] = useState<NodeSettings | null>(null)
   const [editing, setEditing] = useState(false)
   const [addingCustom, setAddingCustom] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const node = useNodeStatus()
+  const list = useRef<HTMLUListElement>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
+  const pending = useRef(false)
+  const focusAfter = useRef<'current' | 'add' | null>(null)
 
   useEffect(() => {
     void wallet
@@ -82,95 +88,105 @@ function NetworkCard() {
     void pollNode()
   }, [])
 
+  useLayoutEffect(() => {
+    const target = focusAfter.current
+    focusAfter.current = null
+    if (target === 'current') list.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus()
+    else if (target === 'add') addButton.current?.focus()
+  }, [settings])
+
   // After any node change: adopt the new settings, refetch chain data, and re-probe the
   // node with a loader (the fresh endpoint may answer slowly).
   const applySettings = (s: NodeSettings): void => {
+    setError(null)
     setSettings(s)
     resetWalletData()
     void probeNode()
   }
 
-  async function choose(kind: NodeKind, url?: string): Promise<void> {
-    if (settings === null) return
-    // Already active? Nothing to do — but for the two multi-node slots that
-    // also means the same node within the slot.
-    const activeUrl = kind === 'custom' ? settings.selectedCustomUrl : kind === 'public' ? settings.selectedPublicUrl : undefined
-    if (kind === settings.selected && (activeUrl === undefined || url === undefined || url === activeUrl)) return
-    if (kind === 'own' && settings.ownUrl === undefined) {
-      setEditing(true)
-      return
-    }
+  async function change(request: () => Promise<NodeSettings>, then: 'current' | 'add', failure: string): Promise<void> {
+    if (pending.current) return
+    pending.current = true
+    setError(null)
     try {
-      applySettings(await wallet.selectNode(kind, url))
+      const next = await request()
+      focusAfter.current = then
+      applySettings(next)
     } catch {
-      // Keep the current selection if the settings could not be saved.
+      setError(failure)
+    } finally {
+      pending.current = false
     }
   }
-
-  async function removeCustom(url: string): Promise<void> {
-    try {
-      applySettings(await wallet.removeCustomNode(url))
-    } catch {
-      // Removal only touches local config; a failure here is transient.
-    }
-  }
+  const switchTo = (kind: NodeKind, url?: string): void => void change(() => wallet.selectNode(kind, url), 'current', 'Could not switch the node. Try again.')
+  const removeCustom = (url: string): void => void change(() => wallet.removeCustomNode(url), 'add', 'Could not remove the node. Try again.')
 
   const selected = settings?.selected ?? 'public'
   const publicNodes = settings?.publicNodes ?? []
+  const hasOwn = settings?.ownUrl !== undefined
   return (
     <SectionCard title="Network & connection">
-      {/* Public nodes shipped with the wallet: pick which one leads, but they
-          are part of the build — no remove action, unlike the added ones. */}
-      {settings === null ? (
-        <NodeSlot icon={<GlobeIcon size={18} />} name="Public node" detail="…" />
-      ) : publicNodes.length === 0 ? (
-        <div style={{ padding: '13px 18px', borderTop: '1px solid var(--border)', fontSize: 12.5, color: 'var(--ink-500)', lineHeight: 1.5 }}>
+      {settings !== null && publicNodes.length === 0 && (
+        <p className="node-note">
           This build ships no public node for {networkLabel(settings.network).toLowerCase()} — add one below, or point the wallet at your own node.
-        </div>
-      ) : (
-        publicNodes.map((p) => (
-          <NodeSlot
-            key={p.url}
-            icon={<GlobeIcon size={18} />}
-            name={p.name}
-            detail={`${hostOf(p.url)} · Esplora REST · ${p.operator}`}
-            selected={selected === 'public' && settings.selectedPublicUrl === p.url}
-            onSelect={() => void choose('public', p.url)}
-          />
-        ))
+        </p>
       )}
-      <NodeSlot
-        icon={<ServerIcon size={18} />}
-        name="Your own node"
-        detail={settings?.ownUrl !== undefined ? `${hostOf(settings.ownUrl)} · REST${settings.hasAuth ? ' · auth' : ''}` : 'Not set · REST'}
-        selected={selected === 'own'}
-        onSelect={() => void choose('own')}
-        action={
-          <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-            <PencilIcon size={14} />
-            Edit
-          </Button>
-        }
-      />
-      {/* Community-hosted public esplora instances the user added. They join
-          the failover pool; the radio makes one of them primary. */}
-      {(settings?.customNodes ?? []).map((c) => (
-        <NodeSlot
-          key={c.url}
-          icon={<GlobeIcon size={18} />}
-          name={c.name ?? hostOf(c.url)}
-          detail={`${hostOf(c.url)} · Esplora REST · added by you`}
-          selected={selected === 'custom' && settings?.selectedCustomUrl === c.url}
-          onSelect={() => void choose('custom', c.url)}
+      <ul className="node-list" ref={list}>
+        {settings === null ? (
+          <NodeRow icon={<GlobeIcon size={18} />} name="Public node" detail="…" />
+        ) : (
+          publicNodes.map((p) => (
+            <NodeRow
+              key={p.url}
+              icon={<GlobeIcon size={18} />}
+              name={p.name}
+              detail={`${hostOf(p.url)} · Esplora REST · ${p.operator}`}
+              current={selected === 'public' && settings.selectedPublicUrl === p.url}
+              use={{ label: `Use ${p.name}`, run: () => switchTo('public', p.url) }}
+            />
+          ))
+        )}
+        <NodeRow
+          icon={<ServerIcon size={18} />}
+          name="Your own node"
+          detail={settings === null ? '…' : settings.ownUrl !== undefined ? `${hostOf(settings.ownUrl)} · REST${settings.hasAuth ? ' · auth' : ''}` : 'Not set · REST'}
+          current={selected === 'own'}
+          use={hasOwn ? { label: 'Use your own node', run: () => switchTo('own') } : undefined}
           action={
-            <Button variant="secondary" size="sm" onClick={() => void removeCustom(c.url)} aria-label={`Remove ${c.name ?? hostOf(c.url)}`}>
-              <TrashIcon size={14} />
-            </Button>
+            settings !== null && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)} aria-label={hasOwn ? 'Edit your own node' : 'Set up your own node'}>
+                {hasOwn ? <PencilIcon size={14} /> : <PlusIcon size={14} />}
+                {hasOwn ? 'Edit' : 'Set up'}
+              </Button>
+            )
           }
         />
-      ))}
-      <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border)' }}>
-        <Button variant="secondary" size="sm" onClick={() => setAddingCustom(true)}>
+        {(settings?.customNodes ?? []).map((c) => {
+          const name = c.name ?? hostOf(c.url)
+          return (
+            <NodeRow
+              key={c.url}
+              icon={<GlobeIcon size={18} />}
+              name={name}
+              detail={`${hostOf(c.url)} · Esplora REST · added by you`}
+              current={selected === 'custom' && settings?.selectedCustomUrl === c.url}
+              use={{ label: `Use ${name}`, run: () => switchTo('custom', c.url) }}
+              action={
+                <Button variant="secondary" size="sm" onClick={() => removeCustom(c.url)} aria-label={`Remove ${name}`}>
+                  <TrashIcon size={14} />
+                </Button>
+              }
+            />
+          )
+        })}
+      </ul>
+      {error !== null && (
+        <p role="alert" className="node-error">
+          {error}
+        </p>
+      )}
+      <div className="node-add">
+        <Button ref={addButton} variant="secondary" size="sm" onClick={() => setAddingCustom(true)}>
           <PlusIcon size={14} />
           Add public node
         </Button>
@@ -245,41 +261,26 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
   )
 }
 
-// A filled radio dot — accent ring + dot when active.
-function RadioDot({ checked }: { checked: boolean }) {
+function NodeRow({ icon, name, detail, current = false, use, action }: { icon: ReactNode; name: string; detail: string; current?: boolean; use?: { label: string; run: () => void }; action?: ReactNode }) {
   return (
-    <span aria-hidden="true" style={{ flex: 'none', width: 18, height: 18, borderRadius: '50%', border: `2px solid ${checked ? 'var(--primary)' : 'var(--border-s)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {checked && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} />}
-    </span>
-  )
-}
-
-// One selectable backend row (radio + icon + name/detail + optional action).
-function NodeSlot({ icon, name, detail, selected = false, disabled = false, onSelect, action }: { icon: ReactNode; name: string; detail: string; selected?: boolean; disabled?: boolean; onSelect?: () => void; action?: ReactNode }) {
-  const interactive = onSelect !== undefined && !disabled
-  return (
-    <div
-      role={onSelect !== undefined ? 'radio' : undefined}
-      aria-checked={onSelect !== undefined ? selected : undefined}
-      aria-disabled={disabled || undefined}
-      tabIndex={interactive ? 0 : undefined}
-      onClick={interactive ? onSelect : undefined}
-      onKeyDown={(e) => {
-        if (interactive && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault()
-          onSelect?.()
-        }
-      }}
-      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderTop: '1px solid var(--border)', cursor: interactive ? 'pointer' : 'default', opacity: disabled ? 0.5 : 1, background: selected ? 'var(--primary-soft)' : 'transparent' }}
-    >
-      <RadioDot checked={selected} />
-      <span style={{ display: 'flex', color: selected ? 'var(--primary)' : 'var(--ink-500)' }}>{icon}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>{name}</div>
-        <div style={{ fontSize: 12.5, fontFamily: 'var(--mono)', color: 'var(--ink-500)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail}</div>
+    <li className="node-row" aria-current={current ? 'true' : undefined} tabIndex={current ? -1 : undefined}>
+      <span className="node-icon">{icon}</span>
+      <div className="node-text">
+        <div className="node-name">{name}</div>
+        <div className="node-detail">{detail}</div>
       </div>
+      {current ? (
+        <span className="node-current">
+          <CheckIcon size={14} />
+          In use
+        </span>
+      ) : use !== undefined ? (
+        <Button variant="secondary" size="sm" aria-label={use.label} onClick={use.run}>
+          Use
+        </Button>
+      ) : null}
       {action}
-    </div>
+    </li>
   )
 }
 
