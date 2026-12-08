@@ -1024,6 +1024,7 @@ export function createWalletCore(): WalletCore {
         enabled: active.upgrade !== null,
         ...(active.upgrade !== null && UPGRADE !== null ? { minConvertValueSat: UPGRADE[NETWORK].minConvertValue.toString() } : {}),
       }),
+      address: async () => (await requireUpgrade().stagingAddress()).address,
       status: async () => {
         const s = await requireUpgrade().status()
         return {

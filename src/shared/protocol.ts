@@ -92,6 +92,7 @@ export type VaultRequest =
   | { readonly type: 'node.status' }
   | { readonly type: 'network.set'; readonly network: 'mainnet' | 'testnet' }
   | { readonly type: 'upgrade.info' }
+  | { readonly type: 'upgrade.address' }
   | { readonly type: 'upgrade.status' }
   | { readonly type: 'upgrade.plan'; readonly req: UpgradeConvertRequest }
   | { readonly type: 'upgrade.convert'; readonly req: UpgradeConvertRequest; readonly destAddress: string }
@@ -684,6 +685,8 @@ export interface WalletApi {
   setNetwork(network: 'mainnet' | 'testnet'): Promise<void>
   /** Whether the BTC→native upgrade flow is available (brand + wallet kind). */
   upgradeInfo(): Promise<UpgradeInfo>
+  /** Current deposit address of the upgrade flow, read without the chain. Requires unlocked. */
+  upgradeAddress(): Promise<string>
   /** Staging address, balances and episode history of the upgrade flow. Requires unlocked. */
   upgradeStatus(): Promise<UpgradeStatusView>
   /** Price a conversion (full or a fixed satoshi amount) without touching keys. */

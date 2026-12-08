@@ -156,6 +156,9 @@ const DOWNGRADE_OPS: DowngradeOps = {
 
 const UPGRADE_OPS: UpgradeOps = {
   info: async () => ({ enabled: false }),
+  address: async () => {
+    throw new Error('BTC upgrade is not available for this wallet.')
+  },
   status: async () => {
     throw new Error('BTC upgrade is not available for this wallet.')
   },
@@ -301,9 +304,11 @@ describe('VaultOrchestrator', () => {
   it('routes upgrade requests; the capability probe works while others surface the error', async () => {
     const { orch } = make()
     expect(await orch.handle({ type: 'upgrade.info' })).toEqual({ ok: true, value: { enabled: false } })
-    const res = await orch.handle({ type: 'upgrade.status' })
-    expect(res.ok).toBe(false)
-    if (!res.ok) expect(res.error.message).toMatch(/not available/)
+    for (const type of ['upgrade.status', 'upgrade.address'] as const) {
+      const res = await orch.handle({ type })
+      expect(res.ok).toBe(false)
+      if (!res.ok) expect(res.error.message).toMatch(/not available/)
+    }
   })
 
   it('reveals the mnemonic only with the right password', async () => {

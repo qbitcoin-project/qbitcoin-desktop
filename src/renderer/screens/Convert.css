@@ -1,0 +1,128 @@
+.convert-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.convert-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+
+.convert-card-text {
+  font-size: 12.5px;
+  color: var(--ink-500);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.convert-deposit {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 14px;
+  min-height: 114px;
+}
+
+.convert-qr {
+  flex: none;
+  background: #fff;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-s);
+}
+
+.convert-qr svg {
+  display: block;
+}
+
+.convert-deposit-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.convert-address {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-900);
+  word-break: break-all;
+}
+
+.convert-deposit-actions {
+  margin-top: 8px;
+}
+
+.convert-deposit-note {
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.convert-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.convert-balance-title {
+  flex: 1;
+}
+
+.convert-balance-value {
+  font-size: 13px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-700);
+}
+
+.convert-balance-note {
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.convert-balance-pending {
+  font-size: 11.5px;
+  color: var(--warning);
+}
+
+.convert-notice {
+  margin-top: 12px;
+}
+
+.convert-notice-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.convert-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.convert-notice-retry {
+  flex: none;
+}
+
+.convert-notice-retry[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.convert-list {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.convert-list-title {
+  padding: 14px 20px;
+}
+
+.convert-list-note {
+  padding: 0 20px 18px;
+  font-size: 13px;
+  color: var(--ink-500);
+}

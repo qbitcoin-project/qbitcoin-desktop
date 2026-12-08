@@ -164,6 +164,7 @@ export interface NodeOps {
 // upgrade path every method except `info` rejects.
 export interface UpgradeOps {
   info(): Promise<UpgradeInfo>
+  address(): Promise<string>
   status(): Promise<UpgradeStatusView>
   plan(req: UpgradeConvertRequest): Promise<UpgradePlanView>
   convert(req: UpgradeConvertRequest, destAddress: string): Promise<UpgradeConvertResult>
@@ -335,6 +336,8 @@ export class VaultOrchestrator {
           return ok(await this.deps.node.setNetwork(request.network))
         case 'upgrade.info':
           return ok(await this.deps.upgrade.info())
+        case 'upgrade.address':
+          return ok(await this.deps.upgrade.address())
         case 'upgrade.status':
           return ok(await this.deps.upgrade.status())
         case 'upgrade.plan':

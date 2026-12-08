@@ -80,6 +80,20 @@ describe('staging derivation', () => {
   })
 })
 
+describe('stagingAddress', () => {
+  it('gives the current deposit address while the chain cannot be read', async () => {
+    const offline = (): never => {
+      throw new Error('offline')
+    }
+    const vault = { getMasterKey: async (): Promise<HDKey> => MASTER, on: () => () => {} }
+    const store = { loadStagingIndex: async () => 1, saveStagingIndex: async () => {} }
+    const chain = { addressUtxos: offline, addressTxs: offline, feeEstimates: offline, broadcast: offline, tipHeight: offline }
+    const service = new UpgradeService(vault, store, chain, PARAMS)
+    expect(await service.stagingAddress()).toEqual({ address: ADDR1, index: 1 })
+    await expect(service.status()).rejects.toThrow('offline')
+  })
+})
+
 describe('status', () => {
   it('splits confirmed and pending balance and reconstructs episodes from chain', async () => {
     const episodeTx: BtcHistoryTx = {

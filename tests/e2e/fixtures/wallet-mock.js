@@ -22,7 +22,8 @@ const nodeSettings = () => ({ network: 'mainnet', selected: nodes.selected, publ
 let submissions = 0
 let unresolved = query.get('submission') === 'existing'
 const transaction = { txid: 'ab'.repeat(32), direction: 'in', amountAtomic: '100000000', feeAtomic: '1000', confirmed: true, blockTime: 1700000000 }
-window.walletUiTest = { calls, depositAvailable: true, creditState: query.get('credit') ?? 'pending' }
+window.walletUiTest = { calls, depositAvailable: true, creditState: query.get('credit') ?? 'pending', upgradeOffline: query.has('upgrade-offline') }
+let upgradeHeld = query.has('upgrade-hold')
 const conversion = { txid: 'aa'.repeat(32), lockValueSat: '1000000', destScripthashHex: '29'.repeat(32), confirmed: true, confirmations: 9 }
 const conversionCredit = { state: 'received', txid: 'cc'.repeat(32), amountAtomic: '250000000', address: 'native-conversion-destination', blockHeight: 1234, blockTime: 1700000000 }
 let stakingDraft = null
@@ -190,12 +191,18 @@ const methods = {
   },
   stakingRetry: (id) => ({ operationId: id, txid: 'ad'.repeat(32), state: 'pending' }),
   upgradeInfo: () => ({ enabled: true, minConvertValueSat: '10000' }),
-  upgradeStatus: () => ({
-    stagingAddress: 'staging-test-address', stagingIndex: 0,
-    confirmedBalanceSat: query.has('pending') ? '0' : '100000000',
-    pendingBalanceSat: query.has('pending') && window.walletUiTest.depositAvailable ? '100000000' : '0',
-    episodes: query.has('credits') ? [{ ...conversion, credit: window.walletUiTest.creditState === 'received' ? conversionCredit : { state: window.walletUiTest.creditState } }] : [],
-  }),
+  upgradeAddress: () => 'staging-test-address',
+  upgradeStatus: async () => {
+    if (window.walletUiTest.upgradeOffline) throw new Error('fetch failed')
+    if (upgradeHeld) await new Promise((resolve) => { window.walletUiTest.releaseUpgrade = resolve })
+    upgradeHeld = false
+    return {
+      stagingAddress: 'staging-test-address', stagingIndex: 0,
+      confirmedBalanceSat: query.has('pending') ? '0' : '100000000',
+      pendingBalanceSat: query.has('pending') && window.walletUiTest.depositAvailable ? '100000000' : '0',
+      episodes: query.has('credits') ? [{ ...conversion, credit: window.walletUiTest.creditState === 'received' ? conversionCredit : { state: window.walletUiTest.creditState } }] : [],
+    }
+  },
   upgradePlan: (request) => ({ sendValueSat: request.mode === 'all' ? '99999000' : request.amountSat, feeSat: '1000', changeValueSat: '0', feeRate: 1, foldedChange: false }),
   upgradeConvert: () => { throw new Error('Nothing to convert: no BTC available on the staging address.') },
   downgradeInfo: () => ({ enabled: true }),

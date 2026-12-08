@@ -134,6 +134,7 @@ const api: BridgeApi<WalletApi> = {
   nodeStatus: () => request<NodeStatus>({ type: 'node.status' }),
   setNetwork: (network) => request<void>({ type: 'network.set', network }),
   upgradeInfo: () => request<UpgradeInfo>({ type: 'upgrade.info' }),
+  upgradeAddress: () => request<string>({ type: 'upgrade.address' }),
   upgradeStatus: () => request<UpgradeStatusView>({ type: 'upgrade.status' }),
   upgradePlan: (req) => request<UpgradePlanView>({ type: 'upgrade.plan', req }),
   upgradeConvert: (req, destAddress) => request<UpgradeConvertResult>({ type: 'upgrade.convert', req, destAddress }),

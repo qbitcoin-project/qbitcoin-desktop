@@ -10,6 +10,7 @@ import { validateAmount } from '../lib/amountValidation'
 import { assetLabelFor } from '../lib/brandLabels'
 import { useAddressPlaceholder, useBuildNetwork, useCoins } from '../lib/walletData'
 import { Alert, Button, CheckIcon, CopyIcon, CopyValue, Screen, Segmented, TextField } from '../ui'
+import './Convert.css'
 
 // Convert: the source-chain → native upgrade flow.
 // Deposit to your own staging address →
@@ -43,6 +44,7 @@ function fromSat(sat: string): string {
 }
 
 type Stage = 'form' | 'review' | 'sending' | 'done'
+type StatusLoad = 'pending' | 'ok' | 'failed' | 'retrying'
 
 export function Convert() {
   const up = brand.upgrade
@@ -53,7 +55,8 @@ export function Convert() {
   const nativeLabel = assetLabelFor(buildNet)
   const addressHint = useAddressPlaceholder()
   const [status, setStatus] = useState<UpgradeStatusView | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [address, setAddress] = useState<string | null>(null)
+  const [load, setLoad] = useState<StatusLoad>('pending')
   // BTC-side sync state of the node: synced flag + headers/scanned heights.
   // null = unknown / not reported (old node, unreachable).
   const [copied, setCopied] = useState(false)
@@ -102,17 +105,23 @@ export function Convert() {
       .then((info) => {
         if (!info.enabled) {
           setStatus(null)
-          setLoadError(null)
+          setAddress(null)
+          setLoad('ok')
           return
         }
+        wallet
+          .upgradeAddress()
+          .then(setAddress)
+          .catch(() => {})
         return wallet
           .upgradeStatus()
           .then((s) => {
             setStatus(s)
-            setLoadError(null)
+            setAddress(s.stagingAddress)
+            setLoad('ok')
           })
       })
-      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)))
+      .catch(() => setLoad('failed'))
     wallet
       .downgradeStatus()
       .then(setDownEpisodes)
@@ -245,9 +254,15 @@ export function Convert() {
     }
   }
 
+  const retry = (): void => {
+    if (load !== 'failed') return
+    setLoad('retrying')
+    refresh()
+  }
+
   const copyAddress = (): void => {
-    if (status === null) return
-    void navigator.clipboard.writeText(status.stagingAddress)
+    if (address === null) return
+    void navigator.clipboard.writeText(address)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
@@ -256,6 +271,14 @@ export function Convert() {
   const pendingSat = status?.pendingBalanceSat ?? '0'
   const availableSat = (BigInt(confirmedSat) + BigInt(pendingSat)).toString()
   const hasFunds = BigInt(availableSat) > 0n
+  const checking = load === 'pending'
+  const failed = load === 'failed' || load === 'retrying'
+  const balanceMissing = status === null && failed
+  const failureText = status !== null
+    ? `Couldn’t update your ${src} balance. Showing the last known balance.`
+    : address !== null
+      ? `Couldn’t check your ${src} balance. Your deposit address still works.`
+      : `Couldn’t check your ${src} balance.`
 
   // Source-chain explorer link for the BUILD's network (a testnet profile
   // must never open a mainnet explorer). Hidden until the network is known.
@@ -293,8 +316,6 @@ export function Convert() {
   return (
     <Screen center>
       <div style={{ maxWidth: 520, width: '100%', margin: '32px auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {loadError !== null && <div className="field-hint field-hint--error">{loadError}</div>}
-
         {/* Both directions ship on this brand: BTC→native (upgrade) and
             native→BTC (downgrade). One toggle, two independent flows. */}
         {downEnabled && (
@@ -312,42 +333,62 @@ export function Convert() {
         {direction === 'up' && (
           <>
         {/* Deposit */}
-        <section style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>1 · Deposit {src}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-500)', marginTop: 4, lineHeight: 1.5 }}>
+        <section className="convert-card">
+          <div className="convert-card-title">1 · Deposit {src}</div>
+          <div className="convert-card-text">
             Send {src} to your personal staging address below — from any wallet or exchange, as an ordinary payment. The
             address is derived from your recovery phrase; the funds stay yours until you convert.
           </div>
-          {status !== null && (
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 14 }}>
-              {/* Same tile treatment as Receive: white field, border all round. */}
-              <div style={{ flex: 'none', background: '#fff', padding: 8, borderRadius: 10, border: '1px solid var(--border-s)' }}>
-                <QRCodeSVG value={status.stagingAddress} size={96} />
-              </div>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <code style={{ fontFamily: 'var(--mono)', fontSize: 12.5, color: 'var(--ink-900)', wordBreak: 'break-all' }}>{status.stagingAddress}</code>
-                <div style={{ marginTop: 8 }}>
-                  <Button variant="secondary" size="sm" onClick={copyAddress}>
-                    {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                    {copied ? 'Copied' : 'Copy address'}
-                  </Button>
+          <div className="convert-deposit">
+            {address !== null ? (
+              <>
+                {/* Same tile treatment as Receive: white field, border all round. */}
+                <div className="convert-qr">
+                  <QRCodeSVG value={address} size={96} />
                 </div>
-              </div>
-            </div>
-          )}
+                <div className="convert-deposit-main">
+                  <code className="convert-address">{address}</code>
+                  <div className="convert-deposit-actions">
+                    <Button variant="secondary" size="sm" onClick={copyAddress}>
+                      {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                      {copied ? 'Copied' : 'Copy address'}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : failed ? (
+              <div className="convert-deposit-note">Couldn’t load your deposit address.</div>
+            ) : null}
+          </div>
         </section>
 
         {/* Balance + compose */}
-        <section style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <div style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>2 · Convert to {nativeLabel}</div>
-            <span style={{ fontSize: 13, fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-700)' }}>
-              {fmtSat(availableSat)} {src}
-            </span>
+        <section className="convert-card">
+          <div className="convert-balance">
+            <div className="convert-card-title convert-balance-title">2 · Convert to {nativeLabel}</div>
+            {checking ? (
+              <span className="convert-balance-note">Checking balance…</span>
+            ) : (
+              <span className="convert-balance-value">
+                {balanceMissing ? '—' : fmtSat(availableSat)} {src}
+              </span>
+            )}
             {BigInt(pendingSat) > 0n && (
-              <span style={{ fontSize: 11.5, color: 'var(--warning)' }}>includes {fmtSat(pendingSat)} pending</span>
+              <span className="convert-balance-pending">includes {fmtSat(pendingSat)} pending</span>
             )}
           </div>
+          {failed && (
+            <div className="convert-notice">
+              <Alert variant="warning">
+                <span className="convert-notice-body">
+                  <span className="convert-notice-text">{failureText}</span>
+                  <Button variant="secondary" size="sm" className="convert-notice-retry" aria-disabled={load === 'retrying'} onClick={retry}>
+                    {load === 'retrying' ? 'Checking…' : 'Try again'}
+                  </Button>
+                </span>
+              </Alert>
+            </div>
+          )}
 
           {stage === 'form' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
@@ -399,7 +440,7 @@ export function Convert() {
               </Alert>
               {error !== null && <div className="field-hint field-hint--error">{error}</div>}
               <Button size="cta" disabled={busy || !hasFunds || dest.trim() === '' || amountInvalid} onClick={() => void review()}>
-                {busy ? 'Preparing…' : hasFunds ? 'Review conversion' : `Waiting for ${src} deposit…`}
+                {busy ? 'Preparing…' : hasFunds ? 'Review conversion' : checking ? 'Checking balance…' : balanceMissing ? 'Balance unavailable' : `Waiting for ${src} deposit…`}
               </Button>
             </div>
           )}
@@ -460,10 +501,12 @@ export function Convert() {
         </section>
 
         {/* Episodes */}
-        <section style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-          <div style={{ padding: '14px 20px', fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>3 · Conversions</div>
+        <section className="convert-list" aria-busy={checking ? 'true' : undefined}>
+          <div className="convert-card-title convert-list-title">3 · Conversions</div>
           {status === null || status.episodes.length === 0 ? (
-            <div style={{ padding: '0 20px 18px', fontSize: 13, color: 'var(--ink-500)' }}>No conversions from this wallet yet.</div>
+            <div className="convert-list-note">
+              {checking ? 'Loading conversions…' : balanceMissing ? 'Couldn’t load your conversions.' : 'No conversions from this wallet yet.'}
+            </div>
           ) : (
             status.episodes.map((e) => (
               <UpgradeConversionRow key={e.txid} episode={e} sourceLabel={src} nativeLabel={nativeLabel} sourceExplorer={explorerTxBase} />
