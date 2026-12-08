@@ -57,7 +57,7 @@ test('export a descriptor, add it as a watch wallet, see it blocked, then remove
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     await expect(page.getByRole('textbox', { name: 'Watch descriptor', exact: true })).toHaveValue(descriptor)
     await page.getByRole('dialog').locator('.modal-close').click()
-    await page.getByRole('button', { name: 'Remove wallet' }).click()
+    await page.getByRole('button', { name: 'Remove wallet Cold vault', exact: true }).click()
     await page.getByRole('button', { name: 'Remove', exact: true }).click()
     await expect(page.getByText('Cold vault')).toHaveCount(0)
     await expect(page.getByText('WATCH', { exact: true })).toHaveCount(0)

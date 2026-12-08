@@ -7,8 +7,8 @@ test('Enter submits a dialog form, and does nothing while the form is incomplete
   const { app, page } = await launchWalletUi('accounts=1')
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const rename = page.getByRole('button', { name: 'Rename wallet', exact: true })
-    await rename.click()
+    const rename = (label: string) => page.getByRole('button', { name: `Rename wallet ${label}`, exact: true })
+    await rename('Imported key').click()
     const dialog = page.getByRole('dialog', { name: 'Rename wallet', exact: true })
     const name = dialog.getByLabel('Wallet name', { exact: true })
     await name.fill('')
@@ -20,7 +20,7 @@ test('Enter submits a dialog form, and does nothing while the form is incomplete
     await name.press('Enter')
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText('Cold key', { exact: true })).toBeVisible()
-    await expect(rename).toBeFocused()
+    await expect(rename('Cold key')).toBeFocused()
 
     await page.getByRole('button', { name: 'Add contact', exact: true }).click()
     const contact = page.getByRole('dialog', { name: 'Add contact', exact: true })
@@ -90,7 +90,7 @@ test('a rename that fails is reported in the dialog', async () => {
   const { app, page } = await launchWalletUi('accounts=1&rename-fail=1')
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Rename wallet', exact: true }).click()
+    await page.getByRole('button', { name: 'Rename wallet Imported key', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Rename wallet', exact: true })
     const name = dialog.getByLabel('Wallet name', { exact: true })
     await name.fill('Cold key')

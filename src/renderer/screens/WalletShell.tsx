@@ -185,7 +185,7 @@ export function WalletShell({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div style={{ display: 'flex', height: '100%' }}>
       <Sidebar items={navItems} active={nav} onNavigate={(id) => go(id as Nav)} footer={footer} collapsed={collapsed} />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+      <main className="content-main">
         <header className="content-head">
           <div style={{ flex: 1, minWidth: 0 }}>
             <h1 className="content-title">{meta.title}</h1>
@@ -205,7 +205,7 @@ export function WalletShell({ collapsed = false }: { collapsed?: boolean }) {
         <div key={activeWalletId ?? 'none'} style={{ flex: 1, minHeight: 0 }}>
           {pane}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

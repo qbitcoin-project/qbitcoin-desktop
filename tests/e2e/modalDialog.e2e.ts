@@ -49,7 +49,7 @@ test('a confirmation starts on the safe action and a running operation cannot be
   const { app, page } = await launchWalletUi('accounts=1&rename-hold=1')
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const remove = page.getByRole('button', { name: 'Remove wallet', exact: true })
+    const remove = page.getByRole('button', { name: 'Remove wallet Imported key', exact: true })
     await remove.click()
     const confirm = page.getByRole('dialog', { name: 'Remove key wallet', exact: true })
     await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
@@ -58,8 +58,7 @@ test('a confirmation starts on the safe action and a running operation cannot be
     await expect(remove).toBeFocused()
     expect(await calls(page, 'removeWallet')).toBe(0)
 
-    const rename = page.getByRole('button', { name: 'Rename wallet', exact: true })
-    await rename.click()
+    await page.getByRole('button', { name: 'Rename wallet Imported key', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Rename wallet', exact: true })
     const name = dialog.getByLabel('Wallet name', { exact: true })
     await expect(name).toBeFocused()
@@ -73,6 +72,6 @@ test('a confirmation starts on the safe action and a running operation cannot be
     await page.evaluate(() => (window as unknown as { walletUiTest: { releaseRename: () => void } }).walletUiTest.releaseRename())
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText('Cold key', { exact: true })).toBeVisible()
-    await expect(rename).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Rename wallet Cold key', exact: true })).toBeFocused()
   } finally { await app.close() }
 })

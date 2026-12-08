@@ -11,9 +11,10 @@ const maturingCoins = query.has('maturity') ? [
 ] : []
 const wallets = [{ id: 'main', label: 'Main Wallet', kind: query.has('key') ? 'key' : 'seed', active: true, canSign: true, removable: false, address }]
 if (query.has('accounts')) wallets.push({ id: 'imported', label: 'Imported key', kind: 'key', active: false, canSign: true, removable: true, address: 'single-key-test-address' })
+if (query.get('accounts') === '2') wallets.push({ id: 'watched', label: 'Cold vault', kind: 'watch', active: false, canSign: false, removable: true, address: 'watch-only-test-address' })
 const calls = []
 const customNodes = []
-const contacts = []
+const contacts = query.has('contacts') ? [{ name: 'Alice', address: 'alice-test-address' }, { name: 'Bob', address: 'bob-test-address' }] : []
 const publicNodes = query.has('nodes') ? [{ name: 'Node A', url: 'https://a.example', operator: 'Test operator' }] : []
 if (query.has('nodes')) customNodes.push({ url: 'https://c.example', name: 'Node C' })
 const nodes = { selected: 'public', ownUrl: query.has('nodes') ? 'http://own.example:8080' : undefined, selectedCustomUrl: undefined }

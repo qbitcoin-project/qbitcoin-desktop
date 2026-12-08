@@ -46,7 +46,7 @@ test('import a second seed wallet, see it sign-capable, then remove it', async (
 
     // Remove it from Accounts (only non-primary wallets have a Remove control).
     await page.getByRole('button', { name: 'Settings' }).click()
-    await page.getByRole('button', { name: 'Remove wallet' }).click()
+    await page.getByRole('button', { name: 'Remove wallet Savings', exact: true }).click()
     await page.getByRole('button', { name: 'Remove', exact: true }).click()
     await expect(page.getByText('Savings')).toHaveCount(0)
   } finally {

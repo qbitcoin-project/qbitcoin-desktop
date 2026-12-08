@@ -1,5 +1,5 @@
 import { TouchIdSettings, refreshTouchId } from '../components/WalletTouchId'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Contact, NodeKind, NodeSettings, WalletBackup, WalletInfo, WalletPublicData } from '../../shared/protocol'
 import { PrivacyNote, SensitiveContent } from '../components/SensitiveContent'
 import { RecoveryPhrase } from '../components/RecoveryPhrase'
@@ -36,13 +36,13 @@ export function Settings() {
 
 function SectionCard({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px' }}>
-        <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--ink-500)' }}>{title}</span>
+    <section className="settings-card">
+      <div className="settings-card-head">
+        <h2 className="settings-card-title">{title}</h2>
         {action}
       </div>
       {children}
-    </div>
+    </section>
   )
 }
 
@@ -742,20 +742,6 @@ function ExportPublicDialog({ active, onClose }: { active: WalletInfo; onClose: 
 
 const shortAddr = (a: string): string => (a.length > 16 ? `${a.slice(0, 10)}…${a.slice(-4)}` : a)
 
-const iconBtn: CSSProperties = {
-  flex: 'none',
-  width: 34,
-  height: 34,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: '1px solid var(--border-s)',
-  background: 'transparent',
-  borderRadius: 9,
-  color: 'var(--ink-500)',
-  cursor: 'pointer',
-}
-
 // All wallets. Switching is in the top-bar switcher; here you add watch-only wallets
 // and rename/remove them. The seed wallet is listed but can't be removed (it holds
 // the key that seals every wallet's data).
@@ -774,49 +760,39 @@ function AccountsCard() {
         </Button>
       }
     >
-      {wallets.map((w) => (
-        <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', borderTop: '1px solid var(--border)' }}>
-          <span
-            style={{
-              width: 36,
-              height: 36,
-              flex: 'none',
-              borderRadius: 10,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: w.kind === 'watch' ? 'var(--well)' : 'var(--primary-soft)',
-              color: w.kind === 'watch' ? 'var(--ink-700)' : 'var(--primary)',
-            }}
-          >
-            {w.kind === 'watch' ? <EyeIcon size={18} /> : w.kind === 'key' ? <KeyIcon size={18} /> : <WalletIcon size={18} />}
-          </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink-900)' }}>{w.label}</div>
-            {w.kind !== 'seed' && w.address !== undefined && <div style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink-500)' }}>{shortAddr(w.address)}</div>}
-          </div>
-          {w.kind === 'watch' && (
-            <Pill tone="watch" icon={<EyeIcon size={12} />}>
-              Watch-only
-            </Pill>
-          )}
-          {w.kind === 'key' && (
-            <Pill tone="neutral" icon={<KeyIcon size={12} />}>
-              Single key
-            </Pill>
-          )}
-          {w.removable && (
-            <>
-              <button type="button" aria-label="Rename wallet" title="Rename" onClick={() => setRenaming(w)} style={iconBtn}>
-                <PencilIcon size={15} />
-              </button>
-              <button type="button" aria-label="Remove wallet" title="Remove" onClick={() => setRemoving(w)} style={{ ...iconBtn, color: 'var(--danger)' }}>
-                <TrashIcon size={15} />
-              </button>
-            </>
-          )}
-        </div>
-      ))}
+      <ul className="settings-list">
+        {wallets.map((w) => (
+          <li key={w.id} className="settings-item">
+            <span className={w.kind === 'watch' ? 'account-icon account-icon--watch' : 'account-icon'}>
+              {w.kind === 'watch' ? <EyeIcon size={18} /> : w.kind === 'key' ? <KeyIcon size={18} /> : <WalletIcon size={18} />}
+            </span>
+            <div className="settings-item-text">
+              <div className="settings-item-name">{w.label}</div>
+              {w.kind !== 'seed' && w.address !== undefined && <div className="settings-item-detail">{shortAddr(w.address)}</div>}
+            </div>
+            {w.kind === 'watch' && (
+              <Pill tone="watch" icon={<EyeIcon size={12} />}>
+                Watch-only
+              </Pill>
+            )}
+            {w.kind === 'key' && (
+              <Pill tone="neutral" icon={<KeyIcon size={12} />}>
+                Single key
+              </Pill>
+            )}
+            {w.removable && (
+              <>
+                <button type="button" className="settings-icon-button" aria-label={`Rename wallet ${w.label}`} title="Rename" onClick={() => setRenaming(w)}>
+                  <PencilIcon size={15} />
+                </button>
+                <button type="button" className="settings-icon-button settings-icon-button--danger" aria-label={`Remove wallet ${w.label}`} title="Remove" onClick={() => setRemoving(w)}>
+                  <TrashIcon size={15} />
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
       <AddWalletDialog open={adding} onClose={() => setAdding(false)} />
       <RenameWalletModal target={renaming} onClose={() => setRenaming(null)} />
       <RemoveWalletModal target={removing} onClose={() => setRemoving(null)} />
@@ -947,26 +923,24 @@ function ContactsCard() {
       }
     >
       {list.length === 0 ? (
-        <div style={{ padding: '22px 18px', textAlign: 'center', fontSize: 13, color: 'var(--ink-500)', borderTop: '1px solid var(--border)' }}>No contacts.</div>
+        <p className="settings-empty">No contacts.</p>
       ) : (
-        list.map((c) => (
-          <div key={c.address} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', borderTop: '1px solid var(--border)' }}>
-            <span style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--primary-soft)', color: 'var(--primary)', fontSize: 14, fontWeight: 700 }}>{c.name.slice(0, 1).toUpperCase()}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink-900)' }}>{c.name}</div>
-              <div style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink-500)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.address}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDialog({ mode: 'edit', contact: c })}
-              title="Edit"
-              aria-label="Edit contact"
-              style={{ flex: 'none', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-s)', background: 'transparent', borderRadius: 9, color: 'var(--ink-500)', cursor: 'pointer' }}
-            >
-              <PencilIcon size={15} />
-            </button>
-          </div>
-        ))
+        <ul className="settings-list">
+          {list.map((c) => (
+            <li key={c.address} className="settings-item">
+              <span className="contact-initial" aria-hidden="true">
+                {c.name.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="settings-item-text">
+                <div className="settings-item-name">{c.name}</div>
+                <div className="settings-item-detail settings-item-detail--clip">{c.address}</div>
+              </div>
+              <button type="button" className="settings-icon-button" aria-label={`Edit contact ${c.name}`} title="Edit" onClick={() => setDialog({ mode: 'edit', contact: c })}>
+                <PencilIcon size={15} />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {loadError !== undefined && (
         <div className="field-hint field-hint--error" style={{ padding: '0 18px 12px' }}>

@@ -191,7 +191,7 @@ button {
 
 /* Keyboard focus ring. Pointer focus stays quiet thanks to :focus-visible. */
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -214,6 +214,13 @@ button {
   margin-bottom: auto;
 }
 
+.content-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
 /* Shared content header (above each in-shell pane): page title + subtitle on the
    left, page-level actions (Refresh) on the right. */
 .content-head {
