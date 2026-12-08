@@ -305,7 +305,7 @@ export function Convert() {
   // itself: the minimum in manual mode, the fee note in All mode.
   const amountHint = ((): string | null => {
     if (showAmountError) return amountCheck.error
-    if (convertAll) return hasFunds ? 'The network fee is subtracted from this amount at review.' : null
+    if (convertAll) return 'The network fee is subtracted from this amount at review.'
     return minSat !== null ? `Minimum ${fromSat(minSat)} ${src}` : null
   })()
 
@@ -336,7 +336,7 @@ export function Convert() {
           <SegmentedPanel tabs={downEnabled ? directionTabs : undefined} value="up">
         {/* Deposit */}
         <section className="convert-card">
-          <div className="convert-card-title">1 · Deposit {src}</div>
+          <h2 className="convert-card-title">1 · Deposit {src}</h2>
           <div className="convert-card-text">
             Send {src} to your personal staging address below — from any wallet or exchange, as an ordinary payment. The
             address is derived from your recovery phrase; the funds stay yours until you convert.
@@ -367,7 +367,7 @@ export function Convert() {
         {/* Balance + compose */}
         <section className="convert-card">
           <div className="convert-balance">
-            <div className="convert-card-title convert-balance-title">2 · Convert to {nativeLabel}</div>
+            <h2 className="convert-card-title convert-balance-title">2 · Convert to {nativeLabel}</h2>
             {checking ? (
               <span className="convert-balance-note">Checking balance…</span>
             ) : (
@@ -504,7 +504,7 @@ export function Convert() {
 
         {/* Episodes */}
         <section className="convert-list" aria-busy={checking ? 'true' : undefined}>
-          <div className="convert-card-title convert-list-title">3 · Conversions</div>
+          <h2 className="convert-card-title convert-list-title">3 · Conversions</h2>
           {status === null || status.episodes.length === 0 ? (
             <div className="convert-list-note">
               {checking ? 'Loading conversions…' : balanceMissing ? 'Couldn’t load your conversions.' : 'No conversions from this wallet yet.'}
@@ -564,10 +564,10 @@ export function Convert() {
             {/* Compose the downgrade: amount + destination, then a review with
                 the estimated payout. The estimate is honest about being one —
                 the node fixes the real rate when the conversion confirms. */}
-            <section style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <div style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>1 · Convert {nativeLabel} to {src}</div>
-                <span style={{ fontSize: 13, fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-700)' }}>
+            <section className="convert-card">
+              <div className="convert-balance">
+                <h2 className="convert-card-title convert-balance-title">1 · Convert {nativeLabel} to {src}</h2>
+                <span className="convert-balance-value">
                   {fmtSat(downAvailable.toString())} {nativeLabel}
                 </span>
                 <span style={{ fontSize: 11.5, color: 'var(--ink-500)' }}>available</span>
@@ -667,10 +667,10 @@ export function Convert() {
             </section>
 
             {/* Downgrade episodes */}
-            <section style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 20px', fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>2 · Conversions to {src}</div>
+            <section className="convert-list">
+              <h2 className="convert-card-title convert-list-title">2 · Conversions to {src}</h2>
               {downEpisodes.length === 0 ? (
-                <div style={{ padding: '0 20px 18px', fontSize: 13, color: 'var(--ink-500)' }}>No conversions to {src} from this wallet yet.</div>
+                <div className="convert-list-note">No conversions to {src} from this wallet yet.</div>
               ) : (
                 downEpisodes.map((e) => (
                   <div key={e.freezeTxid} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderTop: '1px solid var(--border)' }}>

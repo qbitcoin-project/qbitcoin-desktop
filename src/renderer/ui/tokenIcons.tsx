@@ -31,12 +31,12 @@ export interface TokenGlyphInput {
 export function TokenGlyph({ token, size = 34 }: { token: TokenGlyphInput; size?: number }) {
   const brand = BRAND[(token.symbol ?? '').toUpperCase()] ?? BRAND[(token.name ?? '').toUpperCase()]
   if (brand !== undefined) {
-    return <span style={{ width: size, height: size, flex: 'none', display: 'inline-flex' }} dangerouslySetInnerHTML={{ __html: brand }} />
+    return <span aria-hidden="true" style={{ width: size, height: size, flex: 'none', display: 'inline-flex' }} dangerouslySetInnerHTML={{ __html: brand }} />
   }
   const { bg, fg } = paletteFor(token.id)
   const letter = (token.symbol ?? token.name ?? '?').slice(0, 1).toUpperCase()
   return (
-    <span style={{ width: size, height: size, flex: 'none', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: Math.round(size * 0.38), background: bg, color: fg }}>
+    <span aria-hidden="true" style={{ width: size, height: size, flex: 'none', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: Math.round(size * 0.38), background: bg, color: fg }}>
       {letter}
     </span>
   )

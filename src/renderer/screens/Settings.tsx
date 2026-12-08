@@ -1,5 +1,5 @@
 import { TouchIdSettings, refreshTouchId } from '../components/WalletTouchId'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Contact, NodeKind, NodeSettings, WalletBackup, WalletInfo, WalletPublicData } from '../../shared/protocol'
 import { PrivacyNote, SensitiveContent } from '../components/SensitiveContent'
 import { RecoveryPhrase } from '../components/RecoveryPhrase'
@@ -133,14 +133,14 @@ function NetworkCard() {
       )}
       <ul className="node-list" ref={list}>
         {settings === null ? (
-          <NodeRow icon={<GlobeIcon size={18} />} name="Public node" detail="…" />
+          <NodeRow icon={<GlobeIcon size={18} />} name="Public node" detail={['…']} />
         ) : (
           publicNodes.map((p) => (
             <NodeRow
               key={p.url}
               icon={<GlobeIcon size={18} />}
               name={p.name}
-              detail={`${hostOf(p.url)} · Esplora REST · ${p.operator}`}
+              detail={[hostOf(p.url), 'Esplora REST', p.operator]}
               current={selected === 'public' && settings.selectedPublicUrl === p.url}
               use={{ label: `Use ${p.name}`, run: () => switchTo('public', p.url) }}
             />
@@ -149,7 +149,7 @@ function NetworkCard() {
         <NodeRow
           icon={<ServerIcon size={18} />}
           name="Your own node"
-          detail={settings === null ? '…' : settings.ownUrl !== undefined ? `${hostOf(settings.ownUrl)} · REST${settings.hasAuth ? ' · auth' : ''}` : 'Not set · REST'}
+          detail={settings === null ? ['…'] : settings.ownUrl !== undefined ? [hostOf(settings.ownUrl), 'REST', ...(settings.hasAuth ? ['auth'] : [])] : ['Not set', 'REST']}
           current={selected === 'own'}
           use={hasOwn ? { label: 'Use your own node', run: () => switchTo('own') } : undefined}
           action={
@@ -168,7 +168,7 @@ function NetworkCard() {
               key={c.url}
               icon={<GlobeIcon size={18} />}
               name={name}
-              detail={`${hostOf(c.url)} · Esplora REST · added by you`}
+              detail={[hostOf(c.url), 'Esplora REST', 'added by you']}
               current={selected === 'custom' && settings?.selectedCustomUrl === c.url}
               use={{ label: `Use ${name}`, run: () => switchTo('custom', c.url) }}
               action={
@@ -261,13 +261,20 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
   )
 }
 
-function NodeRow({ icon, name, detail, current = false, use, action }: { icon: ReactNode; name: string; detail: string; current?: boolean; use?: { label: string; run: () => void }; action?: ReactNode }) {
+function NodeRow({ icon, name, detail, current = false, use, action }: { icon: ReactNode; name: string; detail: readonly string[]; current?: boolean; use?: { label: string; run: () => void }; action?: ReactNode }) {
   return (
     <li className="node-row" aria-current={current ? 'true' : undefined} tabIndex={current ? -1 : undefined}>
       <span className="node-icon">{icon}</span>
       <div className="node-text">
         <div className="node-name">{name}</div>
-        <div className="node-detail">{detail}</div>
+        <div className="node-detail">
+          {detail.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' '}
+              <span>{part}</span>
+            </Fragment>
+          ))}
+        </div>
       </div>
       {current ? (
         <span className="node-current">
@@ -750,6 +757,8 @@ function AccountsCard() {
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<WalletInfo | null>(null)
   const [removing, setRemoving] = useState<WalletInfo | null>(null)
+  const rows = useId()
+  const addressId = (w: WalletInfo, i: number): string | undefined => (w.kind !== 'seed' && w.address !== undefined ? `${rows}-${String(i)}` : undefined)
   return (
     <SectionCard
       title="Accounts"
@@ -761,14 +770,14 @@ function AccountsCard() {
       }
     >
       <ul className="settings-list">
-        {wallets.map((w) => (
+        {wallets.map((w, i) => (
           <li key={w.id} className="settings-item">
             <span className={w.kind === 'watch' ? 'account-icon account-icon--watch' : 'account-icon'}>
               {w.kind === 'watch' ? <EyeIcon size={18} /> : w.kind === 'key' ? <KeyIcon size={18} /> : <WalletIcon size={18} />}
             </span>
             <div className="settings-item-text">
               <div className="settings-item-name">{w.label}</div>
-              {w.kind !== 'seed' && w.address !== undefined && <div className="settings-item-detail">{shortAddr(w.address)}</div>}
+              {w.kind !== 'seed' && w.address !== undefined && <div id={addressId(w, i)} className="settings-item-detail">{shortAddr(w.address)}</div>}
             </div>
             {w.kind === 'watch' && (
               <Pill tone="watch" icon={<EyeIcon size={12} />}>
@@ -782,10 +791,10 @@ function AccountsCard() {
             )}
             {w.removable && (
               <>
-                <button type="button" className="settings-icon-button" aria-label={`Rename wallet ${w.label}`} title="Rename" onClick={() => setRenaming(w)}>
+                <button type="button" className="settings-icon-button" aria-label={`Rename wallet ${w.label}`} aria-describedby={addressId(w, i)} title="Rename" onClick={() => setRenaming(w)}>
                   <PencilIcon size={15} />
                 </button>
-                <button type="button" className="settings-icon-button settings-icon-button--danger" aria-label={`Remove wallet ${w.label}`} title="Remove" onClick={() => setRemoving(w)}>
+                <button type="button" className="settings-icon-button settings-icon-button--danger" aria-label={`Remove wallet ${w.label}`} aria-describedby={addressId(w, i)} title="Remove" onClick={() => setRemoving(w)}>
                   <TrashIcon size={15} />
                 </button>
               </>
@@ -908,6 +917,7 @@ function ContactsCard() {
   const setContacts = cacheSetContacts
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const addressHint = useAddressPlaceholder()
+  const rows = useId()
 
   const list = contacts ?? []
   const editing = dialog?.mode === 'edit' ? dialog.contact : null
@@ -926,16 +936,16 @@ function ContactsCard() {
         <p className="settings-empty">No contacts.</p>
       ) : (
         <ul className="settings-list">
-          {list.map((c) => (
+          {list.map((c, i) => (
             <li key={c.address} className="settings-item">
               <span className="contact-initial" aria-hidden="true">
                 {c.name.slice(0, 1).toUpperCase()}
               </span>
               <div className="settings-item-text">
                 <div className="settings-item-name">{c.name}</div>
-                <div className="settings-item-detail settings-item-detail--clip">{c.address}</div>
+                <div id={`${rows}-${String(i)}`} className="settings-item-detail settings-item-detail--clip">{c.address}</div>
               </div>
-              <button type="button" className="settings-icon-button" aria-label={`Edit contact ${c.name}`} title="Edit" onClick={() => setDialog({ mode: 'edit', contact: c })}>
+              <button type="button" className="settings-icon-button" aria-label={`Edit contact ${c.name}`} aria-describedby={`${rows}-${String(i)}`} title="Edit" onClick={() => setDialog({ mode: 'edit', contact: c })}>
                 <PencilIcon size={15} />
               </button>
             </li>

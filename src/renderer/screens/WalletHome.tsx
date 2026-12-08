@@ -181,6 +181,7 @@ function TokenRow({ token, onSend }: { token: TokenBalance; onSend: () => void }
   const sym = token.symbol ?? token.name ?? 'Token'
   return (
     <button type="button" className="tokrow" onClick={onSend} title={`Send ${sym}`}>
+      <span className="sr-only">Send</span>
       <TokenGlyph token={token} size={34} />
       <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
         <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink-900)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{token.name ?? token.symbol ?? 'Token'}</div>

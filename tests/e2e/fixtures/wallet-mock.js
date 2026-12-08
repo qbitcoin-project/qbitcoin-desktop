@@ -17,6 +17,7 @@ const customNodes = []
 const contacts = query.has('contacts') ? [{ name: 'Alice', address: 'alice-test-address' }, { name: 'Bob', address: 'bob-test-address' }] : []
 const publicNodes = query.has('nodes') ? [{ name: 'Node A', url: 'https://a.example', operator: 'Test operator' }] : []
 if (query.has('nodes')) customNodes.push({ url: 'https://c.example', name: 'Node C' })
+if (query.get('nodes') === 'long') customNodes.push({ url: 'https://esplora.a-very-long-community-node-hostname.example', name: 'Node D' })
 const nodes = { selected: 'public', ownUrl: query.has('nodes') ? 'http://own.example:8080' : undefined, selectedCustomUrl: undefined }
 const nodeSettings = () => ({ network: 'mainnet', selected: nodes.selected, publicNodes, selectedPublicUrl: publicNodes[0]?.url, ownUrl: nodes.ownUrl, selectedCustomUrl: nodes.selectedCustomUrl, customNodes: customNodes.map((node) => ({ ...node })), tor: false, hasAuth: false })
 let submissions = 0

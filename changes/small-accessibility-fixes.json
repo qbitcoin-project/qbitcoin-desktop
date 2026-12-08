@@ -1,0 +1,7 @@
+{
+  "id": "small-accessibility-fixes",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "Small fixes for readability and screen readers. In Settings a long node description wraps onto a second line instead of being cut off, and the rename, remove and edit buttons of wallets and contacts are described by the address in their row. On Convert every card has a heading, and the fee note under the amount is shown before the deposit arrives, so the form no longer shifts. A token row on the Wallet screen and the items of the collapsed sidebar name what they do."
+}

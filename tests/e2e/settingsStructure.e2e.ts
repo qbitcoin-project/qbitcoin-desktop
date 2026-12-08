@@ -60,6 +60,61 @@ test('every button in Settings has a name of its own, and opens what it names', 
   }
 })
 
+test('row buttons are described by the address of their row', async () => {
+  const { app, page } = await launchWalletUi('accounts=2&contacts=1')
+  try {
+    await button(page, 'Settings').click()
+    await expect(button(page, 'Rename wallet Imported key')).toHaveAccessibleDescription('single-key…ress')
+    await expect(button(page, 'Remove wallet Imported key')).toHaveAccessibleDescription('single-key…ress')
+    await expect(button(page, 'Remove wallet Cold vault')).toHaveAccessibleDescription('watch-only…ress')
+    await expect(button(page, 'Edit contact Alice')).toHaveAccessibleDescription('alice-test-address')
+    await expect(button(page, 'Edit contact Bob')).toHaveAccessibleDescription('bob-test-address')
+  } finally {
+    await app.close()
+  }
+})
+
+test('a long node detail wraps inside its row instead of being cut off', async () => {
+  const { app, page } = await launchWalletUi('nodes=long')
+  try {
+    await button(page, 'Settings').click()
+    const rows = section(page, 'Network & connection').getByRole('listitem')
+    const short = rows.filter({ hasText: 'Node A' }).locator('.node-detail')
+    const row = rows.filter({ hasText: 'Node D' })
+    const long = row.locator('.node-detail')
+    await expect(long).toHaveText('esplora.a-very-long-community-node-hostname.example Esplora REST added by you')
+    expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const height = async (detail: typeof long): Promise<number> => (await detail.boundingBox())?.height ?? 0
+    expect(await height(long)).toBeGreaterThan(await height(short))
+
+    const detail = rows.filter({ hasText: 'Node C' }).locator('.node-detail')
+    const parts = detail.locator('span')
+    await expect(parts).toHaveText(['c.example', 'Esplora REST', 'added by you'])
+    await expect(detail).toHaveCSS('overflow-x', 'clip')
+    const boxes = await parts.evaluateAll((spans) => spans.map((span) => {
+      const box = span.getBoundingClientRect()
+      return { left: box.left, right: box.right, top: box.top, height: box.height, separator: getComputedStyle(span, '::before').content }
+    }))
+    expect(new Set(boxes.map((box) => box.height)).size).toBe(1)
+    expect(boxes.map((box) => box.separator.includes('·'))).toEqual([false, true, true])
+    expect(boxes[1]!.top).toBe(boxes[0]!.top)
+    expect(boxes[1]!.left).toBeGreaterThan(boxes[0]!.right)
+    expect(boxes[2]!.top).toBeGreaterThan(boxes[0]!.top)
+    expect(boxes[2]!.left).toBe(boxes[0]!.left)
+    expect(boxes[2]!.left).toBe((await detail.boundingBox())!.x)
+
+    const use = row.getByRole('button', { name: 'Use Node D', exact: true })
+    const rowBox = await row.boundingBox()
+    const useBox = await use.boundingBox()
+    const detailBox = await long.boundingBox()
+    expect(rowBox !== null && useBox !== null && detailBox !== null).toBe(true)
+    expect(detailBox!.x + detailBox!.width).toBeLessThanOrEqual(useBox!.x)
+    expect(useBox!.x + useBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width)
+  } finally {
+    await app.close()
+  }
+})
+
 test('the keyboard focus ring is drawn in the full accent colour in both themes', async () => {
   const { app, page } = await launchWalletUi()
   try {

@@ -60,7 +60,7 @@ test('a failed attempt says why and puts the cursor in the field to fix', async 
     await expect(url).not.toHaveAttribute('aria-invalid', 'true')
     await url.press('Enter')
     await expect(node).toHaveCount(0)
-    await expect(page.getByText('node.example', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Use node.example', exact: true })).toBeVisible()
 
     const change = page.getByRole('button', { name: 'Change', exact: true })
     await change.click()

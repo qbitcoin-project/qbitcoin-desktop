@@ -59,6 +59,7 @@ export function Sidebar({
           data-active={item.id === active ? 'true' : undefined}
           data-collapsed={collapsed ? 'true' : undefined}
           aria-current={item.id === active ? 'page' : undefined}
+          aria-label={collapsed ? item.label : undefined}
           title={collapsed ? item.label : undefined}
           onClick={() => onNavigate(item.id)}
         >
