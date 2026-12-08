@@ -200,7 +200,7 @@
 /* In the dark theme the dialog surface equals the default segmented track, so
    the key switch gets a darker track and a lighter chosen option there. */
 :root:not([data-theme='light']) .staking-dialog .segmented { background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
-:root:not([data-theme='light']) .staking-dialog .segmented-btn[data-active='true'] { background: color-mix(in srgb, var(--ink-900) 12%, var(--card-el)); }
+:root:not([data-theme='light']) .staking-dialog .segmented-btn:has(:checked) { background: color-mix(in srgb, var(--ink-900) 12%, var(--card-el)); }
 
 /* Send-style amount field: large value, ticker and Max inside. */
 .field-label.staking-amount-label { font-size: 13px; }

@@ -16,7 +16,8 @@ interface ModalProps {
   children: ReactNode
 }
 
-const FIELD = ':is(input:not([type="hidden"], [readonly]), textarea:not([readonly]), select):not(:disabled)'
+const FIELD = ':is(input:not([type="hidden"], [type="radio"], [readonly]), textarea:not([readonly]), select):not(:disabled)'
+const CONTROL = 'button:not(:disabled), input[type="radio"]:checked:not(:disabled)'
 
 function focusStart(dialog: HTMLDialogElement): void {
   const root = dialog.querySelector(':scope > .modal-form') ?? dialog
@@ -54,7 +55,7 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
       const body = dialog.querySelector('.modal-body')
       const place = records.find((record) => Array.from(record.removedNodes).some((node) => node.contains(lost)))?.target
       const near = place instanceof Element && place !== body && body?.contains(place) === true
-        ? place.querySelector<HTMLElement>(FIELD) ?? place.querySelector<HTMLElement>('button:not(:disabled)')
+        ? place.querySelector<HTMLElement>(FIELD) ?? place.querySelector<HTMLElement>(CONTROL)
         : null
       if (near !== null) near.focus()
       else focusStart(dialog)

@@ -12,7 +12,7 @@ import { AddWalletDialog } from '../components/AddWalletDialog'
 import { setAdvancedMode, useAdvancedMode } from '../lib/prefs'
 import { wallet } from '../lib/wallet'
 import { networkLabel, nodeDotColor, nodeSyncPercent, pollNode, probeNode, resetWalletData, setContacts as cacheSetContacts, setWallets, useActiveWallet, useAddressPlaceholder, useContacts, useNodeStatus, useWallets, type NodeStatusSnapshot } from '../lib/walletData'
-import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, Segmented, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
+import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, SegmentedButtons, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
 import './Settings.css'
 
 // Settings: network status, device security, selected-wallet backup, and contacts.
@@ -372,7 +372,7 @@ function NetworkRow({ network }: { network?: 'mainnet' | 'testnet' }) {
         <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink-900)' }}>Network</div>
         <div style={{ fontSize: 12, color: 'var(--ink-500)', marginTop: 2 }}>Switching restarts the app; each network keeps its own wallets</div>
       </div>
-      <Segmented<'mainnet' | 'testnet' | 'custom'>
+      <SegmentedButtons<'mainnet' | 'testnet' | 'custom'>
         ariaLabel="Network"
         value={network ?? 'mainnet'}
         onChange={(v) => {

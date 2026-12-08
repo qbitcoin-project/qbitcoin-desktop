@@ -9,7 +9,7 @@ import { wallet } from '../lib/wallet'
 import { validateAmount } from '../lib/amountValidation'
 import { assetLabelFor } from '../lib/brandLabels'
 import { useAddressPlaceholder, useBuildNetwork, useCoins } from '../lib/walletData'
-import { Alert, Button, CheckIcon, CopyIcon, CopyValue, Screen, Segmented, TextField } from '../ui'
+import { Alert, Button, CheckIcon, CopyIcon, CopyValue, Screen, SegmentedPanel, SegmentedTabs, TextField } from '../ui'
 import './Convert.css'
 
 // Convert: the source-chain → native upgrade flow.
@@ -312,6 +312,7 @@ export function Convert() {
   const returnAddrLooksValid = useMemo(() => btcAddrLooksValid(returnAddr, buildNet), [returnAddr, buildNet])
   const returnInvalid = returnLeft && returnAddr.trim() !== '' && !returnAddrLooksValid
   const returnHintId = useId()
+  const directionTabs = useId()
 
   return (
     <Screen center>
@@ -319,7 +320,8 @@ export function Convert() {
         {/* Both directions ship on this brand: BTC→native (upgrade) and
             native→BTC (downgrade). One toggle, two independent flows. */}
         {downEnabled && (
-          <Segmented
+          <SegmentedTabs
+            id={directionTabs}
             ariaLabel="Conversion direction"
             value={direction}
             onChange={(d) => setDirection(d)}
@@ -331,7 +333,7 @@ export function Convert() {
         )}
 
         {direction === 'up' && (
-          <>
+          <SegmentedPanel tabs={downEnabled ? directionTabs : undefined} value="up">
         {/* Deposit */}
         <section className="convert-card">
           <div className="convert-card-title">1 · Deposit {src}</div>
@@ -554,11 +556,11 @@ export function Convert() {
             </div>
           )}
         </section>
-          </>
+          </SegmentedPanel>
         )}
 
         {direction === 'down' && (
-          <>
+          <SegmentedPanel tabs={directionTabs} value="down">
             {/* Compose the downgrade: amount + destination, then a review with
                 the estimated payout. The estimate is honest about being one —
                 the node fixes the real rate when the conversion confirms. */}
@@ -708,7 +710,7 @@ export function Convert() {
                 <div className="field-hint field-hint--error" style={{ padding: '0 20px 14px' }}>{downError}</div>
               )}
             </section>
-          </>
+          </SegmentedPanel>
         )}
       </div>
     </Screen>

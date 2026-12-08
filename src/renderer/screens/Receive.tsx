@@ -1,10 +1,10 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { AddressAlgo, ReceiveAddressEntry } from '../../shared/protocol'
 import { wallet } from '../lib/wallet'
 import { useWallets } from '../lib/walletData'
 import { KeyOwnerBadge } from '../components/KeyOwnerBadge'
-import { AtomIcon, Button, CheckIcon, CopyIcon, Modal, Pill, PlusIcon, Screen, Segmented } from '../ui'
+import { AtomIcon, Button, CheckIcon, CopyIcon, Modal, Pill, PlusIcon, Screen, SegmentedPanel, SegmentedTabs } from '../ui'
 
 // Receive screen. The address is derived in main (window.wallet.getReceiveAddress);
 // the renderer only displays it and its QR. "New address" advances the HD index so
@@ -25,6 +25,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
   const [copiedAddr, setCopiedAddr] = useState<string | null>(null)
   const [algo, setAlgo] = useState<AddressAlgo>(initialAlgo)
   const pq = singleKey ? activeWallet.ownerAlgo === 'falcon512' : algo === 'falcon512'
+  const algoTabs = useId()
 
   useEffect(() => {
     let active = true
@@ -88,7 +89,8 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
     <Screen>
       <div style={{ maxWidth: 460, width: '100%', margin: '40px auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {!singleKey && (
-          <Segmented
+          <SegmentedTabs
+            id={algoTabs}
             ariaLabel="Address type"
             value={algo}
             onChange={setAlgo}
@@ -106,6 +108,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
             ]}
           />
         )}
+        <SegmentedPanel tabs={singleKey ? undefined : algoTabs} value={algo}>
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
           {/* Reserve the badge's height in both modes so the QR never jumps. */}
           {singleKey ? <div style={{ alignSelf: 'flex-start' }}><KeyOwnerBadge wallet={activeWallet} /></div> : <div style={{ alignSelf: 'flex-start', visibility: pq ? 'visible' : 'hidden' }}>
@@ -178,6 +181,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
             {error}
           </div>
         )}
+        </SegmentedPanel>
 
         <Modal open={allOpen} lightDismiss onClose={() => setAllOpen(false)} title="Your addresses" subtitle="Copy any address, or show one here." width={460}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: 8, maxHeight: 380, overflow: 'auto' }}>

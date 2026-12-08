@@ -788,25 +788,61 @@ textarea.field {
   border-radius: 12px;
 }
 .segmented-btn {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   height: 36px;
+  padding: 1px 6px;
   border: none;
   background: transparent;
   color: var(--ink-500);
   font-size: 13px;
   font-weight: 600;
+  line-height: normal;
+  text-align: center;
   border-radius: 9px;
   cursor: pointer;
+  user-select: none;
   -webkit-app-region: no-drag;
 }
-.segmented-btn[data-active='true'] {
+.segmented-btn:has(:checked),
+.segmented-btn[aria-selected='true'],
+.segmented-btn[aria-current='true'] {
   background: var(--card);
   color: var(--ink-900);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.segmented-btn:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.segmented-btn--disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.segmented-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.segmented-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (forced-colors: active) {
+  .segmented-btn:has(:checked),
+  .segmented-btn[aria-selected='true'],
+  .segmented-btn[aria-current='true'] {
+    border: 2px solid Highlight;
+  }
 }
 
 /* Pill / badge. data-tone selects the token pair. */

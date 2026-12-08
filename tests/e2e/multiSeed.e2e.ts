@@ -31,10 +31,10 @@ test('import a second seed wallet, see it sign-capable, then remove it', async (
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'Add wallet' }).click() // the Accounts action (dialog not yet open)
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('tab', { name: 'Recovery phrase' }).click()
+    await dialog.getByRole('radio', { name: 'Recovery phrase' }).click()
     await acceptPrivacy(dialog)
     await dialog.getByLabel('Wallet name').fill('Savings')
-    await dialog.getByLabel('Recovery phrase').fill(SECOND)
+    await dialog.getByRole('textbox', { name: 'Recovery phrase' }).fill(SECOND)
     await dialog.getByRole('button', { name: 'Add wallet' }).click()
 
     // It becomes the active wallet (shown in the switcher + Accounts list).
