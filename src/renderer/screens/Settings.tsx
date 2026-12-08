@@ -203,6 +203,7 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
   }
 
   const submit = async (): Promise<void> => {
+    if (busy || url.trim() === '') return
     setBusy(true)
     setError(null)
     try {
@@ -220,6 +221,8 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
       open={open}
       busy={busy}
       onClose={close}
+      onSubmit={() => void submit()}
+      error={error}
       title="Add a public node"
       subtitle="A community-hosted Esplora REST endpoint. It is checked before being added and joins the failover list."
       footer={
@@ -227,16 +230,16 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
           <Button variant="secondary" disabled={busy} onClick={close}>
             Cancel
           </Button>
-          <Button disabled={busy || url.trim() === ''} onClick={() => void submit()}>
+          <Button type="submit" disabled={busy || url.trim() === ''}>
             {busy ? 'Checking…' : 'Check & add'}
           </Button>
         </>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <TextField label="Node URL" mono value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://node.example.org" aria-label="Public node URL" />
-        <TextField label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} placeholder="Community node" aria-label="Node name" />
-        {error !== null && <div className="field-hint field-hint--error">{error}</div>}
+      <div className="form-fields">
+        <TextField label="Node URL" mono value={url} onChange={(e) => { setUrl(e.target.value); setError(null) }} placeholder="https://node.example.org" aria-label="Public node URL"
+          state={error !== null ? 'error' : 'default'} />
+        <TextField label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} placeholder="Community node" />
       </div>
     </Modal>
   )
@@ -478,22 +481,21 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
           Cancel
         </Button>
       )}
-      <Button style={{ flex: 1 }} disabled={busy || url.trim() === ''} onClick={() => void save()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || url.trim() === ''}>
         {busy ? 'Connecting…' : 'Save'}
       </Button>
     </>
   )
 
   return (
-    <Modal open={open} busy={busy} onClose={onClose} title="Your own node" subtitle={`Point the wallet at your own Esplora REST node (e.g. a local ${brand.assetName} node)`} width={460} footer={footer}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 4 }}>
+    <Modal open={open} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title="Your own node" subtitle={`Point the wallet at your own Esplora REST node (e.g. a local ${brand.assetName} node)`} width={460} footer={footer}>
+      <div className="form-fields">
         <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-500)', lineHeight: 1.5 }}>The node is checked before switching. Your node fully replaces the public one — no fallback. Enable the REST API on your node (port {brand.nodeRestPort}).</p>
-        <TextField label="Node URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`http://127.0.0.1:${String(brand.nodeRestPort)}`} aria-label="Node URL" mono />
+        <TextField label="Node URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`http://127.0.0.1:${String(brand.nodeRestPort)}`} mono />
         <div style={{ height: 1, background: 'var(--border)', margin: '2px 0' }} />
         <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-500)', lineHeight: 1.5 }}>Optional — only if your node sits behind HTTP Basic auth (e.g. a reverse proxy). The password is stored encrypted.</p>
         <TextField label="Username" value={user} onChange={(e) => setUser(e.target.value)} placeholder="Optional" aria-label="Node username" autoComplete="off" />
         <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={hasAuth ? 'Saved — leave blank to keep' : 'Optional'} aria-label="Node password" />
-        {error !== null && <div className="field-hint field-hint--error">{error}</div>}
       </div>
     </Modal>
   )
@@ -561,6 +563,7 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
+  const field = useRef<HTMLInputElement>(null)
   const access = useSensitiveSession('reveal', true, () => {
     setPw(''); setBackup(null); setError(null); setBusy(false); pending.current = false
   })
@@ -585,6 +588,7 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
       if (!access.controller.current(ticket)) return
       setError(error instanceof Error && error.name === 'Error' ? 'Could not read this wallet’s backup. Try again.' : passwordError(error))
       setPw('')
+      field.current?.focus()
     } finally {
       if (ticket === null || access.controller.current(ticket)) { pending.current = false; setBusy(false) }
     }
@@ -593,13 +597,14 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
   const footer = shown ? <Button fullWidth onClick={close}>Done</Button> : (
     <>
       <Button variant="secondary" style={{ flex: 1 }} onClick={close}>Cancel</Button>
-      <Button style={{ flex: 1 }} disabled={busy || !pw || access.capture === 'loading'} onClick={() => void reveal()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || !pw || access.capture === 'loading'}>
         {busy ? 'Checking…' : isKey ? 'Show private key' : 'Show recovery phrase'}
       </Button>
     </>
   )
   return (
-    <Modal open onClose={close} title={isKey ? 'Reveal private key' : 'Reveal recovery phrase'} subtitle={active.label} width={500} footer={footer}>
+    <Modal open onClose={close} onSubmit={shown ? undefined : () => void reveal()} error={shown ? null : error}
+      title={isKey ? 'Reveal private key' : 'Reveal recovery phrase'} subtitle={active.label} width={500} footer={footer}>
       {shown ? (
         <>
           {backup.kind === 'key' && <div style={{ fontSize: 12, overflowWrap: 'anywhere', marginBottom: 12 }}>
@@ -617,11 +622,10 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
           </SensitiveContent>
         </>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="form-fields">
           <PrivacyNote access={access} />
-          <PasswordField label="Wallet password" value={pw} onChange={(event) => setPw(event.target.value)} autoComplete="current-password"
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) void reveal() }} />
-          {error && <p role="alert" className="field-hint field-hint--error" style={{ margin: 0 }}>{error}</p>}
+          <PasswordField ref={field} label="Wallet password" value={pw} onChange={(event) => { setPw(event.target.value); setError(null) }} autoComplete="current-password"
+            state={error ? 'error' : 'default'} />
         </div>
       )}
     </Modal>
@@ -673,23 +677,23 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
       <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={close}>
         Cancel
       </Button>
-      <Button style={{ flex: 1 }} disabled={busy || !valid} onClick={() => void submit()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || !valid}>
         {busy ? 'Saving…' : 'Update password'}
       </Button>
     </>
   )
 
   return (
-    <Modal open busy={busy} onClose={close} title="Change password" width={420} footer={footer}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 4 }}>
-        <PasswordField label="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" aria-label="Current password" />
+    <Modal open busy={busy} onClose={close} onSubmit={() => void submit()} error={error} title="Change password" width={420} footer={footer}>
+      <div className="form-fields">
+        <PasswordField label="Current password" value={current} onChange={(e) => { setCurrent(e.target.value); setError(null) }} placeholder="Current password"
+          state={error !== null ? 'error' : 'default'} />
         <div>
-          <PasswordField autoComplete="new-password" label="New password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" aria-label="New password" />
+          <PasswordField autoComplete="new-password" label="New password" value={next} onChange={(e) => setNext(e.target.value)} hint="At least 8 characters." />
           {next.length > 0 && <PasswordStrength password={next} />}
         </div>
-        <PasswordField autoComplete="new-password" label="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} onBlur={() => setConfirmLeft(true)} placeholder="Re-enter new password" aria-label="Confirm new password"
+        <PasswordField autoComplete="new-password" label="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} onBlur={() => setConfirmLeft(true)} placeholder="Re-enter new password"
           state={mismatch ? 'error' : 'default'} hint={mismatch ? "Passwords don't match yet." : undefined} />
-        {error !== null && <div className="field-hint field-hint--error">{error}</div>}
       </div>
     </Modal>
   )
@@ -822,17 +826,23 @@ function AccountsCard() {
 function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onClose: () => void }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (target !== null) setName(target.label)
+    if (target === null) return
+    setName(target.label)
+    setError(null)
   }, [target])
 
   async function save(): Promise<void> {
-    if (target === null || name.trim() === '') return
+    if (busy || target === null || name.trim() === '') return
     setBusy(true)
+    setError(null)
     try {
       setWallets(await wallet.renameWallet(target.id, name.trim()))
       onClose()
+    } catch {
+      setError('Could not rename this wallet. Try again.')
     } finally {
       setBusy(false)
     }
@@ -843,15 +853,15 @@ function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onC
       <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={onClose}>
         Cancel
       </Button>
-      <Button style={{ flex: 1 }} disabled={busy || name.trim() === ''} onClick={() => void save()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || name.trim() === ''}>
         {busy ? 'Saving…' : 'Save'}
       </Button>
     </>
   )
 
   return (
-    <Modal open={target !== null} busy={busy} onClose={onClose} title="Rename wallet" width={400} footer={footer}>
-      <div style={{ paddingBottom: 4 }}>
+    <Modal open={target !== null} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title="Rename wallet" width={400} footer={footer}>
+      <div className="form-fields">
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Wallet name" />
       </div>
     </Modal>
@@ -895,7 +905,7 @@ function RemoveWalletModal({ target, onClose }: { target: WalletInfo | null; onC
   // loses access to the funds, so both get the warning tone and wording.
   const holdsKeys = target?.kind === 'seed' || target?.kind === 'key'
   return (
-    <Modal open={target !== null} busy={busy} onClose={onClose} title={title} width={420} footer={footer}>
+    <Modal open={target !== null} busy={busy} onClose={onClose} error={error} title={title} width={420} footer={footer}>
       <div style={{ paddingBottom: 4 }}>
         <p style={{ margin: 0, fontSize: 13.5, color: holdsKeys ? 'var(--warning)' : 'var(--ink-700)', lineHeight: 1.5 }}>
           {target?.kind === 'seed'
@@ -904,11 +914,6 @@ function RemoveWalletModal({ target, onClose }: { target: WalletInfo | null; onC
               ? `“${target.label}” and its stored private key will be deleted from this device. Make sure you have a backup of the key — your recovery phrase does NOT restore it.`
               : `“${target?.label ?? ''}” will be removed and its cached data deleted. It has no keys, so you can add it again from its source at any time.`}
         </p>
-        {error !== null && (
-          <div className="field-hint field-hint--error" style={{ marginTop: 8 }}>
-            {error}
-          </div>
-        )}
       </div>
     </Modal>
   )

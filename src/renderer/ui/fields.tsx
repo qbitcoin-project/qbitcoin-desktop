@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 export type FieldState = 'default' | 'error' | 'success'
@@ -13,13 +13,23 @@ function hintClass(state: FieldState): string {
   return `field-hint${state === 'error' ? ' field-hint--error' : state === 'success' ? ' field-hint--success' : ''}`
 }
 
+export const FieldErrorContext = createContext<string | undefined>(undefined)
+
 // Shared by every field: the hint (help text or error) becomes the input's
 // description, and the error state is exposed as aria-invalid, not only as a red
 // border. Explicit aria props from the caller are kept.
-function a11yProps(fieldId: string, hint: ReactNode, state: FieldState, describedBy: string | undefined, invalid: AriaAttributes['aria-invalid']) {
-  const ids = [describedBy, hint !== undefined ? `${fieldId}-hint` : undefined].filter(Boolean).join(' ')
+function useA11yProps(fieldId: string, hint: ReactNode, state: FieldState, describedBy: string | undefined, invalid: AriaAttributes['aria-invalid']) {
+  const errorId = useContext(FieldErrorContext)
+  const ids = [describedBy, hint !== undefined ? `${fieldId}-hint` : undefined, state === 'error' ? errorId : undefined].filter(Boolean).join(' ')
   return { 'aria-describedby': ids === '' ? undefined : ids, 'aria-invalid': invalid ?? (state === 'error' ? true : undefined) }
 }
+
+function useHintClass(state: FieldState): string {
+  const errorId = useContext(FieldErrorContext)
+  return hintClass(state === 'error' && errorId !== undefined ? 'default' : state)
+}
+
+const identifierProps = { spellCheck: false, autoCorrect: 'off', autoCapitalize: 'none' } as const
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> {
   label?: string
@@ -33,6 +43,8 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'cl
 export function TextField({ label, hint, state = 'default', mono = false, id, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...rest }: TextFieldProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
+  const a11y = useA11yProps(fieldId, hint, state, describedBy, invalid)
+  const hintClassName = useHintClass(state)
   return (
     <div>
       {label !== undefined && (
@@ -40,13 +52,14 @@ export function TextField({ label, hint, state = 'default', mono = false, id, 'a
           {label}
         </label>
       )}
-      <input id={fieldId} className={fieldClass(state, mono)} {...rest} {...a11yProps(fieldId, hint, state, describedBy, invalid)} />
-      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClass(state)}>{hint}</div>}
+      <input id={fieldId} className={fieldClass(state, mono)} {...(mono ? identifierProps : undefined)} {...rest} {...a11y} />
+      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClassName}>{hint}</div>}
     </div>
   )
 }
 
 interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'type'> {
+  ref?: Ref<HTMLInputElement>
   label?: string
   hint?: ReactNode
   state?: FieldState
@@ -57,6 +70,8 @@ interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
 export function PasswordField({ label, hint, state = 'default', id, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...rest }: PasswordFieldProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
+  const a11y = useA11yProps(fieldId, hint, state, describedBy, invalid)
+  const hintClassName = useHintClass(state)
   const [show, setShow] = useState(false)
   useEffect(() => {
     const hide = (): void => setShow(false)
@@ -79,7 +94,7 @@ export function PasswordField({ label, hint, state = 'default', id, 'aria-descri
       <div className={state === 'error' ? 'field-wrap field-wrap--error' : 'field-wrap'} onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setShow(false)
       }}>
-        <input id={fieldId} type={show ? 'text' : 'password'} autoComplete="current-password" {...rest} {...a11yProps(fieldId, hint, state, describedBy, invalid)}
+        <input id={fieldId} type={show ? 'text' : 'password'} autoComplete="current-password" {...rest} {...a11y}
           spellCheck={false} autoCorrect="off" autoCapitalize="none"
           onCopy={(event) => event.preventDefault()} onCut={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} />
         <button
@@ -91,7 +106,7 @@ export function PasswordField({ label, hint, state = 'default', id, 'aria-descri
           {show ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
         </button>
       </div>
-      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClass(state)}>{hint}</div>}
+      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClassName}>{hint}</div>}
     </div>
   )
 }
@@ -108,6 +123,8 @@ interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>
 export function TextArea({ label, hint, state = 'default', mono = false, id, rows, style, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...rest }: TextAreaProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
+  const a11y = useA11yProps(fieldId, hint, state, describedBy, invalid)
+  const hintClassName = useHintClass(state)
   const sized = rows !== undefined ? { minHeight: `calc(${rows}lh + 30px)`, ...style } : style
   return (
     <div>
@@ -116,8 +133,8 @@ export function TextArea({ label, hint, state = 'default', mono = false, id, row
           {label}
         </label>
       )}
-      <textarea id={fieldId} className={fieldClass(state, mono)} rows={rows} style={sized} {...rest} {...a11yProps(fieldId, hint, state, describedBy, invalid)} />
-      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClass(state)}>{hint}</div>}
+      <textarea id={fieldId} className={fieldClass(state, mono)} rows={rows} style={sized} {...(mono ? identifierProps : undefined)} {...rest} {...a11y} />
+      {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClassName}>{hint}</div>}
     </div>
   )
 }

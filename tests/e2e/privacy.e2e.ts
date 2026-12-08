@@ -221,6 +221,7 @@ test('password errors and retry metadata survive the actual context bridge', asy
     await dialog.getByLabel(/^(Wallet )?password$/i).fill('wrong')
     await revealPhrase(page)
     await expect(dialog.getByRole('alert')).toHaveText('Incorrect password — try again.')
+    await expect(dialog.getByLabel(/^(Wallet )?password$/i)).toBeFocused()
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByRole('button', { name: 'Lock wallet', exact: true }).click()
     // One reveal failure + three unlock failures share the same main counter.
@@ -314,6 +315,8 @@ for (const flow of ['import', 'sweep'] as const) {
       await acceptPrivacy(dialog)
       await expect(dialog.getByRole('tab', { name: 'Schnorr', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(dialog.locator('code')).toHaveText(address!)
+      await expect(dialog.getByLabel('Private key')).toBeFocused()
+      await dialog.locator('code').click()
       await dialog.locator('code').selectText()
       await page.keyboard.press('ControlOrMeta+C')
       expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(address)

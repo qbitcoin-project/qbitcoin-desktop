@@ -38,12 +38,13 @@ async function addSeed(page: Page, passphrase: string) {
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.wallet-switch')).toContainText('Savings')
 }
-async function openReveal(page: Page, key = false) {
+async function openReveal(page: Page, key = false, enter = false) {
   await page.getByRole('button', { name: 'Reveal', exact: true }).click()
   await expect(page.getByLabel('Wallet password', { exact: true })).toBeFocused()
   await page.getByLabel('Wallet password', { exact: true }).fill(PASSWORD)
   await focusApp(page)
-  await page.getByRole('dialog').getByRole('button', { name: key ? 'Show private key' : 'Show recovery phrase', exact: true }).click()
+  if (enter) await page.getByLabel('Wallet password', { exact: true }).press('Enter')
+  else await page.getByRole('dialog').getByRole('button', { name: key ? 'Show private key' : 'Show recovery phrase', exact: true }).click()
 }
 async function wordsEqual(page: Page, phrase: string) {
   await expect(page.getByTestId('seed-word')).toHaveCount(12)
@@ -59,16 +60,18 @@ for (const passphrase of ['  Café e\u0301 密碼  ', '   ']) {
       await openReveal(page)
       await wordsEqual(page, SECOND)
       expect(await page.getByTestId('backup-secret').textContent() === passphrase).toBe(true)
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true })).toBeFocused()
       await page.getByRole('button', { name: 'Hide now', exact: true }).click()
       await expect(page.getByTestId('backup-secret')).toHaveCount(0)
       await expect(page.getByTestId('seed-word')).toHaveCount(0)
       await expect(page.getByLabel('Wallet password')).toHaveValue('')
+      await expect(page.getByLabel('Wallet password')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await page.locator('.wallet-switch').click()
       await page.getByRole('menuitemradio', { name: 'Main wallet', exact: true }).click()
       await expect(page.locator('.wallet-switch')).toHaveText('Main wallet')
-      await openReveal(page)
+      await openReveal(page, false, true)
       await wordsEqual(page, PRIMARY)
       await expect(page.getByTestId('backup-secret')).toHaveCount(0)
     } finally { await app.close() }

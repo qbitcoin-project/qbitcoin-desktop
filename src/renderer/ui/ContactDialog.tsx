@@ -34,6 +34,7 @@ export function ContactDialog({
   const [name, setName] = useState(initialName)
   const [address, setAddress] = useState(initialAddress)
   const [error, setError] = useState<string | null>(null)
+  const [rejected, setRejected] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -41,18 +42,22 @@ export function ContactDialog({
       setName(initialName)
       setAddress(initialAddress)
       setError(null)
+      setRejected(false)
       setBusy(false)
     }
   }, [open, initialName, initialAddress])
 
   async function save(): Promise<void> {
+    if (busy || name.trim().length === 0 || address.trim().length === 0) return
     setError(null)
+    setRejected(false)
     setBusy(true)
     try {
       await onSubmit(name.trim(), address.trim())
       onClose()
     } catch (e) {
       setError((e as Error).message)
+      setRejected(true)
     } finally {
       setBusy(false)
     }
@@ -61,6 +66,7 @@ export function ContactDialog({
   async function remove(): Promise<void> {
     if (onDelete === undefined) return
     setError(null)
+    setRejected(false)
     setBusy(true)
     try {
       await onDelete()
@@ -89,25 +95,27 @@ export function ContactDialog({
       <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={onClose}>
         Cancel
       </Button>
-      <Button style={{ flex: 1 }} disabled={busy || name.trim().length === 0 || address.trim().length === 0} onClick={() => void save()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || name.trim().length === 0 || address.trim().length === 0}>
         {busy ? 'Saving…' : submitLabel}
       </Button>
     </>
   )
 
   return (
-    <Modal open={open} busy={busy} onClose={onClose} title={title} width={420} footer={footer}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
+    <Modal open={open} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title={title} width={420} footer={footer}>
+      <div className="form-fields">
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alice" aria-label="Contact name" />
         <TextField
           label="Address"
           mono
           value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(e) => {
+            setAddress(e.target.value)
+            setRejected(false)
+          }}
           placeholder={addressPlaceholder}
           aria-label="Contact address"
-          state={error !== null ? 'error' : 'default'}
-          hint={error ?? undefined}
+          state={rejected ? 'error' : 'default'}
         />
       </div>
     </Modal>

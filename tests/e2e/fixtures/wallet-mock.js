@@ -12,6 +12,9 @@ const maturingCoins = query.has('maturity') ? [
 const wallets = [{ id: 'main', label: 'Main Wallet', kind: query.has('key') ? 'key' : 'seed', active: true, canSign: true, removable: false, address }]
 if (query.has('accounts')) wallets.push({ id: 'imported', label: 'Imported key', kind: 'key', active: false, canSign: true, removable: true, address: 'single-key-test-address' })
 const calls = []
+const customNodes = []
+const contacts = []
+const nodeSettings = () => ({ network: 'mainnet', selected: 'public', publicNodes: [], customNodes: customNodes.map((node) => ({ ...node })), tor: false, hasAuth: false })
 let submissions = 0
 let unresolved = query.get('submission') === 'existing'
 const transaction = { txid: 'ab'.repeat(32), direction: 'in', amountAtomic: '100000000', feeAtomic: '1000', confirmed: true, blockTime: 1700000000 }
@@ -60,12 +63,21 @@ window.walletUiTest.stakingChainActivity = stakingChainActivity
 window.walletUiTest.stakingAddresses = stakingAddresses
 const stakingSnapshot = () => stakingRead ? { addresses: stakingAddresses, operations: stakingOperations, chainActivity: stakingChainActivity, refreshedAt: Date.now() } : { addresses: [], operations: stakingOperations }
 const methods = {
-  getNode: () => ({ network: 'mainnet', selected: 'public', publicNodes: [], customNodes: [], tor: false, hasAuth: false }),
+  getNode: () => nodeSettings(),
+  addCustomNode: (url, name) => {
+    if (url.includes('unreachable')) throw new Error('Could not reach that node.')
+    customNodes.push({ url, name })
+    return nodeSettings()
+  },
+  changePassword: (current) => {
+    if (current === 'wrong') throw Object.assign(new Error('Incorrect password'), { name: 'InvalidPasswordError' })
+  },
   nodeStatus: () => ({ url: '', reachable: false }),
   getSnapshot: () => null,
   listWallets: () => wallets,
   renameWallet: async (id, label) => {
     if (query.has('rename-hold')) await new Promise((resolve) => { window.walletUiTest.releaseRename = resolve })
+    if (query.has('rename-fail')) throw new Error('Test rename failure')
     wallets.find((w) => w.id === id).label = label
     return wallets.map((w) => ({ ...w }))
   },
@@ -80,7 +92,12 @@ const methods = {
     ...(query.has('staking-index-error') ? { ownershipIncomplete: true } : {}) }),
   setTxLabel: (_txid, label) => { transaction.label = label || undefined },
   setCoinLabel: () => {},
-  listContacts: () => [],
+  listContacts: () => contacts.map((contact) => ({ ...contact })),
+  addContact: (name, contactAddress) => {
+    if (contactAddress === 'not-an-address') throw new Error('That address is not valid.')
+    contacts.push({ name, address: contactAddress })
+    return contacts.map((contact) => ({ ...contact }))
+  },
   listTokens: () => [token],
   listCoins: () => [coin, { ...coin, outpoint: 'bb:0', valueAtomic: '900000000', frozen: true },
     { ...coin, outpoint: 'cc:0', valueAtomic: '0', tokenId: token.id, tokenAmountAtomic: token.amountAtomic }, ...maturingCoins],

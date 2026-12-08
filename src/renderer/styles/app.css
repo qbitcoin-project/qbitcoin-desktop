@@ -928,6 +928,23 @@ textarea.field {
   /* The top 4px keep the first field's focus ring inside the scroll area. */
   padding: 4px 20px;
 }
+.form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+.modal-form {
+  display: contents;
+}
+.modal-error {
+  flex: none;
+  margin: 0;
+  padding: 6px 20px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--danger);
+}
 .modal-foot {
   flex: none;
   display: flex;

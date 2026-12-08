@@ -75,8 +75,9 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
     access.controller.stop('mode'); setText(''); setPassphrase(''); setError(null); setMode(value)
   }
 
+  const ready = (mode === 'watch' || access.active) && text.trim().length > 0 && (mode !== 'key' || keyAlgo !== null)
   const add = async (): Promise<void> => {
-    if ((mode !== 'watch' && !access.controller.ticket()) || !operation.start()) return
+    if (!ready || (mode !== 'watch' && !access.controller.ticket()) || !operation.start()) return
     setError(null)
     try {
       const before = wallets.map((w) => w.id)
@@ -111,7 +112,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
       <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={close}>
         Cancel
       </Button>
-      <Button style={{ flex: 1 }} disabled={busy || (mode !== 'watch' && !access.active) || text.trim().length === 0 || (mode === 'key' && keyAlgo === null)} onClick={() => void add()}>
+      <Button type="submit" style={{ flex: 1 }} disabled={busy || !ready}>
         {busy ? 'Adding…' : 'Add wallet'}
       </Button>
     </>
@@ -124,8 +125,8 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
         ? 'Import a single private key — one fixed address, stored encrypted on this device'
         : "Follow a wallet's balance without its keys"
   return (
-    <Modal open busy={busy} onClose={close} title="Add wallet" subtitle={subtitle} width={460} footer={footer}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
+    <Modal open busy={busy} onClose={close} onSubmit={() => void add()} error={error} title="Add wallet" subtitle={subtitle} width={460} footer={footer}>
+      <div className="form-fields">
         <Segmented options={MODES} value={mode} onChange={changeMode} ariaLabel="Wallet type" />
         <TextField label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={mode === 'seed' ? 'e.g. Savings' : 'e.g. Cold vault'} aria-label="Wallet name" />
         {mode === 'seed' ? (
@@ -137,11 +138,10 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="word1 word2 … (12 or 24 words)"
-              aria-label="Recovery phrase"
               state={error !== null ? 'error' : 'default'}
-              hint={error ?? 'The 12- or 24-word phrase of the wallet to import.'}
+              hint="The 12- or 24-word phrase of the wallet to import."
             />
-            <PasswordField {...secretInputProps} label="Passphrase (optional)" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder="BIP39 passphrase, if the wallet uses one" aria-label="BIP39 passphrase" />
+            <PasswordField {...secretInputProps} label="Passphrase (optional)" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder="BIP39 passphrase, if the wallet uses one" aria-label="BIP39 passphrase (optional)" />
           </SensitiveContent>
         ) : mode === 'key' ? (
           <>
@@ -153,9 +153,8 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="WIF private key (e.g. from the node's dumpprivkey)"
-              aria-label="Private key"
               state={error !== null ? 'error' : 'default'}
-              hint={error ?? 'One key = one fixed address. Change from sends returns to that same address.'}
+              hint="One key = one fixed address. Change from sends returns to that same address."
             />
           </SensitiveContent>
             {access.active && inspection !== null && keyAlgo !== null && (
@@ -193,9 +192,8 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={PLACEHOLDER[kind]}
-                aria-label="Account xpub"
                 state={error !== null ? 'error' : 'default'}
-                hint={error ?? HELP[kind]}
+                hint={HELP[kind]}
               />
             ) : (
               <TextArea
@@ -205,9 +203,8 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={PLACEHOLDER[kind]}
-                aria-label={kind === 'descriptor' ? 'Watch descriptor' : 'Addresses'}
                 state={error !== null ? 'error' : 'default'}
-                hint={error ?? HELP[kind]}
+                hint={HELP[kind]}
               />
             )}
           </>
