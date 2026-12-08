@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0 — 2026-12-08
+
+### Fixed
+
+- Convert shows your deposit address and QR code right away, even offline, and reports a failed balance check instead of showing zero.
+- Dialogs keep keyboard focus inside, close on Escape and no longer close on an outside click while you fill in a form.
+- Dialogs in Settings submit on Enter and say what went wrong after a failed attempt.
+- Each node in Settings has its own Use button; editing or removing a node no longer switches the wallet to it.
+- Segmented switches are announced to screen readers as radio buttons, tabs or button groups and follow the matching keyboard rules.
+- Screen readers can move through Settings by headings and lists, and the keyboard focus ring is easier to see.
+- Long node descriptions in Settings wrap instead of being cut off, the Convert form no longer shifts when a deposit arrives, and more controls have names for screen readers.
+
 ## 1.8.0 — 2026-11-23
 
 ### Added

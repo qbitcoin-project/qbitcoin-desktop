@@ -1,1 +1,38 @@
-null
+{
+  "version": "1.9.0",
+  "date": "2026-12-08",
+  "tag": "qbtc-v1.9.0",
+  "origin": "notes",
+  "changes": [
+    {
+      "id": "convert-deposit-address",
+      "hash": "88fb38b7f7651e9b0c7b24b74f737e9642831730ae0a7c5816cdb88fb0aa98a5"
+    },
+    {
+      "id": "dialog-focus-and-keyboard",
+      "hash": "d532b38167da20ee2120b50db0a60a0f73e0d4ecce0086f45f628f2bb24d191f"
+    },
+    {
+      "id": "dialog-forms-submit",
+      "hash": "052c36c8816727a5fffe6374b9ecfbdd6bffdd3beaf8a9a4b7078abeefc53b73"
+    },
+    {
+      "id": "node-list-use-button",
+      "hash": "2df4c547789d8b62e737a21662fd670543c7f846327ec6146d03f64fdebb288a"
+    },
+    {
+      "id": "segmented-semantics",
+      "hash": "cbaeb82486ffd24630053640650230bfa07140aae6bd1dbbc5b731ef73a1b655"
+    },
+    {
+      "id": "settings-structure",
+      "hash": "eab39e0400169fae3b32f93567038dc9f6a5b9b5e3c5963d6ccc6fbe93a84156"
+    },
+    {
+      "id": "small-accessibility-fixes",
+      "hash": "7854ee8ba96ea35e00126fdcf8d48c277aed2b9cd3229f775020eabab3f044d4"
+    }
+  ],
+  "body": "### Fixed\n\n- Convert shows your deposit address and QR code right away, even offline, and reports a failed balance check instead of showing zero.\n- Dialogs keep keyboard focus inside, close on Escape and no longer close on an outside click while you fill in a form.\n- Dialogs in Settings submit on Enter and say what went wrong after a failed attempt.\n- Each node in Settings has its own Use button; editing or removing a node no longer switches the wallet to it.\n- Segmented switches are announced to screen readers as radio buttons, tabs or button groups and follow the matching keyboard rules.\n- Screen readers can move through Settings by headings and lists, and the keyboard focus ring is easier to see.\n- Long node descriptions in Settings wrap instead of being cut off, the Convert form no longer shifts when a deposit arrives, and more controls have names for screen readers.",
+  "sourceDigest": "fa16eaa5dfed7ac432a1fbb0a6653ed59c9f3de5a412807f900836c7ddf3decd"
+}
