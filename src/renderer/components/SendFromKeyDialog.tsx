@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AddressAlgo, SendPreview, SweepScan } from '../../shared/protocol'
 import { sendRecovery } from '../../shared/sendErrors'
 import { DelegationNotice } from './DelegationNotice'
@@ -10,6 +10,7 @@ import { formatNative, parseNative } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { useAssetLabel } from '../lib/walletData'
 import { Alert, AtomIcon, Button, Modal, Pill, Segmented, TextArea, TextField } from '../ui'
+import './SendFromKeyDialog.css'
 
 // "Send from a key" — the one-dialog quick path: paste a WIF, see its balance,
 // send, done. Backed by the EPHEMERAL sweep session in main (sweep.ts): the key
@@ -24,6 +25,13 @@ import { Alert, AtomIcon, Button, Modal, Pill, Segmented, TextArea, TextField } 
 type Step = 'key' | 'form' | 'review' | 'done'
 
 const ALGO_LABEL: Record<AddressAlgo, string> = { ecdsa: 'ECDSA', schnorr: 'Schnorr', falcon512: 'Falcon-512' }
+const INVALID_AMOUNT = 'Enter a valid amount.'
+
+function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (event.key !== 'Enter' || event.shiftKey) return
+  event.preventDefault()
+  if (!event.nativeEvent.isComposing) event.currentTarget.form?.requestSubmit()
+}
 
 export function SendFromKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <SendFromKeyForm onClose={onClose} /> : null
@@ -48,6 +56,8 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   const [sendMax, setSendMax] = useState(false)
   const [preview, setPreview] = useState<SendPreview | null>(null)
   const [txid, setTxid] = useState<string | null>(null)
+  const amountRef = useRef<HTMLInputElement>(null)
+  const doneId = useId()
 
   const cancelScan = (): void => {
     const id = sweepId.current
@@ -85,17 +95,19 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   }
 
   const review = async (): Promise<void> => {
+    let atomic: string | undefined
+    if (!sendMax) {
+      try {
+        atomic = parseNative(amount).toString()
+      } catch {
+        setError(INVALID_AMOUNT)
+        amountRef.current?.focus()
+        return
+      }
+    }
     if (!operation.start()) return
     setError(null)
     try {
-      let atomic: string | undefined
-      if (!sendMax) {
-        try {
-          atomic = parseNative(amount).toString()
-        } catch {
-          throw new Error('Enter a valid amount.')
-        }
-      }
       const result = await wallet.sweepBuild(recipient.trim(), atomic, sendMax)
       if (!operation.current()) return
       setPreview(result)
@@ -137,37 +149,41 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   }
 
   const emptyBalance = scanned !== null && BigInt(scanned.availableAtomic ?? scanned.balanceAtomic) === 0n
+  const submit = (): void => {
+    if (step === 'key') void proceed()
+    else if (step === 'form') void review()
+  }
 
   const footer =
     step === 'key' ? (
       <>
-        <Button variant="secondary" style={{ flex: 1 }} onClick={close}>
+        <Button variant="secondary" className="sweep-action" onClick={close}>
           Cancel
         </Button>
-        <Button style={{ flex: 1 }} disabled={busy || !access.active || keyAlgo === null} onClick={() => void proceed()}>
+        <Button type="submit" className="sweep-action" disabled={busy || !access.active || keyAlgo === null}>
           {busy ? 'Scanning…' : 'Continue'}
         </Button>
       </>
     ) : step === 'form' ? (
       <>
-        <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={close}>
+        <Button variant="secondary" className="sweep-action" disabled={busy} onClick={close}>
           Cancel
         </Button>
-        <Button style={{ flex: 1 }} disabled={busy || emptyBalance || recipient.trim() === '' || (!sendMax && amount.trim() === '')} onClick={() => void review()}>
+        <Button type="submit" className="sweep-action" disabled={busy || emptyBalance || recipient.trim() === '' || (!sendMax && amount.trim() === '')}>
           {busy ? 'Preparing…' : 'Review'}
         </Button>
       </>
     ) : step === 'review' ? (
       <>
-        <Button variant="secondary" style={{ flex: 1 }} disabled={busy || retrySubmission} onClick={() => setStep('form')}>
+        <Button variant="secondary" className="sweep-action" disabled={busy || retrySubmission} onClick={() => setStep('form')}>
           Back
         </Button>
-        <Button style={{ flex: 1 }} disabled={busy} onClick={() => void confirm()}>
+        <Button className="sweep-action" disabled={busy} onClick={() => void confirm()}>
           {busy ? 'Sending…' : retrySubmission ? 'Check again' : 'Send'}
         </Button>
       </>
     ) : (
-      <Button style={{ flex: 1 }} onClick={onClose}>
+      <Button className="sweep-action" onClick={onClose}>
         Done
       </Button>
     )
@@ -182,8 +198,9 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
           : undefined
 
   return (
-    <Modal open busy={busy && step !== 'key'} onClose={close} title="Send from a key" subtitle={subtitle} width={470} footer={footer}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4 }}>
+    <Modal open busy={busy} cancelable={step === 'key'} step={step} onClose={close} onSubmit={submit} error={step === 'key' && !access.active ? null : error}
+      title="Send from a key" subtitle={subtitle} width={470} footer={<Fragment key={step}>{footer}</Fragment>}>
+      <div className="sweep-body">
         {step === 'key' && (
           <>
           <SensitiveContent access={access} action="Enter private key">
@@ -193,10 +210,11 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
               rows={3}
               value={wif}
               onChange={(e) => setWif(e.target.value)}
+              onKeyDown={submitOnEnter}
               placeholder="WIF private key (e.g. from the node's dumpprivkey)"
               aria-label="Private key"
               state={error !== null ? 'error' : 'default'}
-              hint={error ?? 'Held in memory for this flow only — nothing is written to disk.'}
+              hint="Held in memory for this flow only — nothing is written to disk."
             />
           </SensitiveContent>
             {access.active && inspection !== null && keyAlgo !== null && (
@@ -204,16 +222,16 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
                 {inspection.candidates.length > 1 && (
                   <Segmented ariaLabel="Key algorithm" value={keyAlgo} onChange={setKeyAlgo} options={inspection.candidates.map((a) => ({ value: a, label: ALGO_LABEL[a] }))} />
                 )}
-                <div style={{ background: 'var(--well)', border: '1px solid var(--border)', borderRadius: 12, padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 11.5, color: 'var(--ink-500)' }}>Address of this key — confirm it is the one you expect</span>
+                <div className="sweep-box">
+                  <div className="sweep-box-head">
+                    <span className="sweep-label">Address of this key — confirm it is the one you expect</span>
                     {keyAlgo === 'falcon512' && (
                       <Pill tone="pq" icon={<AtomIcon size={12} />}>
                         {inspection.delegatePubkeyhash ? 'Falcon-512 owner' : 'Post-quantum'}
                       </Pill>
                     )}
                   </div>
-                  <code style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-700)', lineHeight: 1.5, wordBreak: 'break-all' }}>{inspection.addresses[keyAlgo] ?? '—'}</code>
+                  <code className="sweep-address">{inspection.addresses[keyAlgo] ?? '—'}</code>
                 </div>
                 {inspection.delegatePubkeyhash && <DelegationNotice requiresImport delegatePubkeyhash={inspection.delegatePubkeyhash} />}
               </>
@@ -224,14 +242,14 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
         {step === 'form' && scanned !== null && (
           <>
             {scanned.delegatePubkeyhash && <><DelegationNotice requiresImport delegatePubkeyhash={scanned.delegatePubkeyhash} /><p className="field-hint">The balance also includes returned coins on this key’s ordinary address.</p></>}
-            <div style={{ background: 'var(--well)', border: '1px solid var(--border)', borderRadius: 12, padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontSize: 11.5, color: 'var(--ink-500)' }}>Available now</span>
-                <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--ink-900)' }}>{formatNative(scanned.availableAtomic ?? scanned.balanceAtomic)} {asset}</span>
+            <div className="sweep-box">
+              <div className="sweep-balance">
+                <span className="sweep-label">Available now</span>
+                <span className="sweep-available">{formatNative(scanned.availableAtomic ?? scanned.balanceAtomic)} {asset}</span>
               </div>
-              <code style={{ fontFamily: 'var(--mono)', fontSize: 11.5, color: 'var(--ink-500)', wordBreak: 'break-all' }}>{scanned.address}</code>
-              {scanned.nextMaturesAt !== undefined && <span style={{ fontSize: 12, color: 'var(--warning)' }}>Maturing: {formatNative(scanned.maturingAtomic ?? '0')} {asset}. Next available at {new Date(scanned.nextMaturesAt * 1000).toLocaleString()}.</span>}
-              {scanned.maturityUnknown && <span style={{ fontSize: 12, color: 'var(--warning)' }}>Some coins are excluded because their maturity could not be verified.</span>}
+              <code className="sweep-source">{scanned.address}</code>
+              {scanned.nextMaturesAt !== undefined && <span className="sweep-warning">Maturing: {formatNative(scanned.maturingAtomic ?? '0')} {asset}. Next available at {new Date(scanned.nextMaturesAt * 1000).toLocaleString()}.</span>}
+              {scanned.maturityUnknown && <span className="sweep-warning">Some coins are excluded because their maturity could not be verified.</span>}
             </div>
             {emptyBalance ? (
               <Alert variant="caution">
@@ -239,10 +257,11 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
               </Alert>
             ) : (
               <>
-                <TextField label="Send to" mono value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="Recipient address (e.g. your own wallet)" aria-label="Recipient address" />
-                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div style={{ flex: 1 }}>
+                <TextField label="Send to" mono value={recipient} onChange={(e) => { setRecipient(e.target.value); setError(null) }} placeholder="Recipient address (e.g. your own wallet)" aria-label="Recipient address" />
+                <div className="sweep-amount-row">
+                  <div className="sweep-amount-field">
                     <TextField
+                      ref={amountRef}
                       label={`Amount (${asset})`}
                       mono
                       value={sendMax ? '' : amount}
@@ -250,57 +269,56 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
                       onChange={(e) => {
                         setAmount(e.target.value)
                         setSendMax(false)
+                        setError(null)
                       }}
                       placeholder={sendMax ? 'Entire balance (minus fee)' : '0.0'}
                       aria-label={`Amount in ${asset}`}
+                      state={error === INVALID_AMOUNT ? 'error' : 'default'}
                     />
                   </div>
-                  {/* Same height as .field (46px) so the row lines up. */}
-                  <Button variant={sendMax ? 'primary' : 'secondary'} style={{ height: 46 }} disabled={busy} onClick={() => setSendMax((m) => !m)}>
+                  <Button variant={sendMax ? 'primary' : 'secondary'} className="sweep-max" disabled={busy} onClick={() => { setSendMax((m) => !m); setError(null) }}>
                     {sendMax ? 'Max ✓' : 'Max'}
                   </Button>
                 </div>
-                {sendMax && <div style={{ fontSize: 12, color: 'var(--ink-500)', lineHeight: 1.5 }}>Sweeping the available, mature balance — the exact amount after the fee appears on review.</div>}
+                {sendMax && <div className="sweep-note">Sweeping the available, mature balance — the exact amount after the fee appears on review.</div>}
               </>
             )}
-            {error !== null && <div role="alert" className="field-hint field-hint--error">{error}</div>}
           </>
         )}
 
         {step === 'review' && preview !== null && (
-          <>
-            <div style={{ background: 'var(--well)', border: '1px solid var(--border)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-              <ReviewRow label="To" value={preview.recipient} mono />
-              <ReviewRow label="Amount" value={`${formatNative(preview.amountAtomic)} ${asset}`} />
-              <ReviewRow label="Network fee" value={`${formatNative(preview.feeAtomic)} ${asset}`} />
-              {preview.changeAtomic !== '0' && <ReviewRow label="Change" value={`${formatNative(preview.changeAtomic)} ${asset} — returns to the key's ordinary address`} />}
-              <ReviewRow label="Signature" value={preview.signature} />
-            </div>
-            {sendMax && <div style={{ fontSize: 12, color: 'var(--ink-500)', lineHeight: 1.5 }}>All available, mature coins are sent without change. Maturing coins remain at the source address. The key is wiped after sending.</div>}
-            {error !== null && <div role="alert" className="field-hint field-hint--error">{error}</div>}
-          </>
+          <section className="modal-summary sweep-review" aria-label="Review" tabIndex={-1}>
+            <dl className="sweep-facts">
+              <Fact label="To" value={preview.recipient} mono />
+              <Fact label="Amount" value={`${formatNative(preview.amountAtomic)} ${asset}`} />
+              <Fact label="Network fee" value={`${formatNative(preview.feeAtomic)} ${asset}`} />
+              {preview.changeAtomic !== '0' && <Fact label="Change" value={`${formatNative(preview.changeAtomic)} ${asset} — returns to the key's ordinary address`} />}
+              <Fact label="Signature" value={preview.signature} />
+            </dl>
+            {sendMax && <div className="sweep-note">All available, mature coins are sent without change. Maturing coins remain at the source address. The key is wiped after sending.</div>}
+          </section>
         )}
 
         {step === 'done' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--success)' }}>Transaction broadcast</div>
-            <div style={{ background: 'var(--well)', border: '1px solid var(--border)', borderRadius: 12, padding: '11px 13px' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--ink-500)', marginBottom: 4 }}>Transaction id</div>
-              <code style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-700)', wordBreak: 'break-all' }}>{txid ?? '—'}</code>
+          <section className="modal-summary sweep-done" aria-labelledby={doneId} tabIndex={-1}>
+            <h2 id={doneId} className="sweep-done-title">Transaction broadcast</h2>
+            <div className="sweep-txid-box">
+              <div className="sweep-label sweep-txid-label">Transaction id</div>
+              <code className="sweep-txid">{txid ?? '—'}</code>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-500)', lineHeight: 1.5 }}>The key has been wiped from memory — nothing was stored on this device.</div>
-          </div>
+            <div className="sweep-done-note">The key has been wiped from memory — nothing was stored on this device.</div>
+          </section>
         )}
       </div>
     </Modal>
   )
 }
 
-function ReviewRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div style={{ display: 'flex', gap: 12 }}>
-      <span style={{ flex: 'none', width: 92, color: 'var(--ink-500)' }}>{label}</span>
-      <span style={{ flex: 1, minWidth: 0, color: 'var(--ink-900)', wordBreak: 'break-all', fontFamily: mono ? 'var(--mono)' : undefined, fontSize: mono ? 12 : undefined }}>{value}</span>
+    <div className="sweep-fact">
+      <dt>{label}</dt>
+      <dd className={mono ? 'sweep-fact-mono' : undefined}>{value}</dd>
     </div>
   )
 }

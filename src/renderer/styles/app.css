@@ -980,6 +980,9 @@ textarea.field {
 .modal-form {
   display: contents;
 }
+.modal-summary {
+  outline: none;
+}
 .modal-error {
   flex: none;
   margin: 0;

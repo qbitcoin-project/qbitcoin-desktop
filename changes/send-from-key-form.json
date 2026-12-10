@@ -1,0 +1,7 @@
+{
+  "id": "send-from-key-form",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "Send from a key submits on Enter and says what went wrong after a failed attempt; Staking dialogs no longer lose keyboard focus."
+}

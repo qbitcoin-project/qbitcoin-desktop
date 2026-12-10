@@ -167,7 +167,8 @@ const methods = {
       remainingParts: query.has('staking-parts') ? 2 : 0, remainingAtomic: query.has('staking-parts') ? '20000000' : '0', estimatedTotalFeeAtomic: '3000' }
     return stakingDraft
   },
-  stakingConfirm: (id) => {
+  stakingConfirm: async (id) => {
+    if (query.has('staking-confirm-delayed')) await new Promise((resolve) => { window.walletUiTest.releaseConfirm = resolve })
     if (query.has('staking-confirm-error')) throw new Error('The preview expired. Review the transaction again.')
     if (!stakingDraft || stakingDraft.draftId !== id) throw new Error('Stale preview')
     const state = query.has('staking-rejected') ? 'rejected' : query.has('staking-conflict') && stakingDraft.kind === 'withdrawal' ? 'conflict' : query.has('staking-confirmed') ? 'confirmed' : 'pending'
@@ -226,9 +227,16 @@ const methods = {
   buildTokenSend: (tokenId, recipient, tokenAmountAtomic) => ({ tokenId, recipient, tokenAmountAtomic, feeAtomic: '1000', signature: 'ECDSA' }),
   maxSendable: () => ({ amountAtomic: '99999000', feeAtomic: '1000' }),
   inspectKey: () => ({ candidates: ['ecdsa'], addresses: { ecdsa: address }, delegatePubkeyhash: 'synthetic-delegate-public-hash' }),
-  sweepScan: () => ({ address, balanceAtomic: '300000000', availableAtomic: '100000000', maturingAtomic: '200000000', nextMaturesAt: maturesAt, delegatePubkeyhash: 'synthetic-delegate-public-hash' }),
+  sweepScan: async () => {
+    if (query.has('sweep-scan-hold')) await new Promise((resolve) => { window.walletUiTest.releaseScan = resolve })
+    if (query.has('sweep-scan-fail')) throw new Error('Could not read the balance of this key.')
+    return { address, balanceAtomic: '300000000', availableAtomic: '100000000', maturingAtomic: '200000000', nextMaturesAt: maturesAt, delegatePubkeyhash: 'synthetic-delegate-public-hash' }
+  },
   sweepCancel: () => {},
-  sweepBuild: (recipient, amountAtomic, sendMax) => methods.buildSend(recipient, sendMax ? '99999000' : amountAtomic),
+  sweepBuild: async (recipient, amountAtomic, sendMax) => {
+    if (query.has('sweep-build-hold')) await new Promise((resolve) => { window.walletUiTest.releaseBuild = resolve })
+    return methods.buildSend(recipient, sendMax ? '99999000' : amountAtomic)
+  },
   sweepConfirm: () => methods.confirmSend(),
 }
 export const wallet = Object.fromEntries(Object.entries(methods).map(([method, fn]) => [method, async (...args) => {

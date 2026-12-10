@@ -786,3 +786,71 @@ test('staking help opens only for a new click, without replaying it after naviga
     expect(await count(page, 'stakingConfirm')).toBe(0)
   } finally { await app.close() }
 })
+
+// A control that stays disabled for a frame loses focus to the page.
+const focusLost = (page: Page) => expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
+const releaseCall = (page: Page, name: 'releaseWithdrawal' | 'releaseConfirm') => page.evaluate((key) => (window as unknown as { walletUiTest: Record<string, () => void> }).walletUiTest[key]!(), name)
+
+test('a failed calculation returns focus to the control that started it', async () => {
+  const { app, page } = await launchWalletUi('staking=1&staking-withdrawal-delayed=1&staking-withdrawal-error=1')
+  try {
+    await openStaking(page)
+    await page.getByRole('button', { name: 'Unstake', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Unstake', exact: true })
+    const amount = dialog.getByRole('textbox', { name: /^Amount you receive/ })
+    const max = dialog.getByRole('button', { name: 'Max', exact: true })
+    const review = dialog.getByRole('button', { name: 'Review unstake', exact: true })
+    const fail = async () => {
+      await expect(dialog.getByRole('button', { name: 'Calculating…', exact: true })).toBeDisabled()
+      await focusLost(page)
+      await releaseCall(page, 'releaseWithdrawal')
+      await expect(review).toBeEnabled()
+      await expect(dialog.getByRole('alert')).toHaveText('Refresh the balance before preparing a return.')
+    }
+    await amount.fill('0.03')
+    await amount.press('Enter')
+    await fail()
+    await expect(amount).toBeFocused()
+    await max.focus()
+    await page.keyboard.press('Space')
+    await fail()
+    await expect(max).toBeFocused()
+    await review.click()
+    await fail()
+    await expect(review).toBeFocused()
+  } finally { await app.close() }
+})
+
+test('focus survives a finished Max calculation and a failed confirmation', async () => {
+  const { app, page } = await launchWalletUi('staking=1&staking-withdrawal-delayed=1&staking-confirm-delayed=1&staking-confirm-error=1')
+  try {
+    await openStaking(page)
+    await page.getByRole('button', { name: 'Unstake', exact: true }).click()
+    const unstake = page.getByRole('dialog', { name: 'Unstake', exact: true })
+    const max = unstake.getByRole('button', { name: 'Max', exact: true })
+    await max.focus()
+    await page.keyboard.press('Space')
+    await expect(unstake.getByRole('button', { name: 'Calculating…', exact: true })).toBeDisabled()
+    await focusLost(page)
+    await releaseCall(page, 'releaseWithdrawal')
+    await expect(unstake.getByRole('textbox', { name: /^Amount you receive/ })).toHaveValue('0.09999')
+    await expect(max).toHaveAttribute('aria-pressed', 'true')
+    await expect(max).toBeFocused()
+    await unstake.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await page.getByRole('button', { name: 'Delegate coins', exact: true }).click()
+    const delegate = page.getByRole('dialog', { name: 'Delegate coins', exact: true })
+    await delegate.getByRole('textbox', { name: /^Amount to delegate/ }).fill('0.001')
+    await page.keyboard.press('Enter')
+    const review = delegate.getByRole('region', { name: 'Review delegation', exact: true })
+    await expect(review).toBeFocused()
+    const confirm = delegate.getByRole('button', { name: 'Confirm delegation', exact: true })
+    await confirm.focus()
+    await page.keyboard.press('Enter')
+    await expect(delegate.getByRole('button', { name: 'Saving and sending…', exact: true })).toBeDisabled()
+    await focusLost(page)
+    await releaseCall(page, 'releaseConfirm')
+    await expect(review.getByRole('alert')).toHaveText('The preview expired. Review the transaction again.')
+    await expect(confirm).toBeFocused()
+  } finally { await app.close() }
+})

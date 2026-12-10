@@ -32,6 +32,7 @@ function useHintClass(state: FieldState): string {
 const identifierProps = { spellCheck: false, autoCorrect: 'off', autoCapitalize: 'none' } as const
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> {
+  ref?: Ref<HTMLInputElement>
   label?: string
   hint?: ReactNode
   state?: FieldState

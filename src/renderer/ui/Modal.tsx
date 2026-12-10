@@ -10,6 +10,8 @@ interface ModalProps {
   width?: number
   footer?: ReactNode
   busy?: boolean
+  cancelable?: boolean
+  step?: string
   lightDismiss?: boolean
   onSubmit?: () => void
   error?: string | null
@@ -21,7 +23,9 @@ const CONTROL = 'button:not(:disabled), input[type="radio"]:checked:not(:disable
 
 function focusStart(dialog: HTMLDialogElement): void {
   const root = dialog.querySelector(':scope > .modal-form') ?? dialog
-  const target = root.querySelector<HTMLElement>(`:scope > .modal-body ${FIELD}`) ?? root.querySelector<HTMLElement>(':scope > .modal-foot button:not(:disabled)')
+  const target = root.querySelector<HTMLElement>(`:scope > .modal-body ${FIELD}`)
+    ?? root.querySelector<HTMLElement>(':scope > .modal-body .modal-summary')
+    ?? root.querySelector<HTMLElement>(':scope > .modal-foot button:not(:disabled)')
   target?.focus()
 }
 
@@ -35,13 +39,15 @@ export function Modal({ open, ...props }: ModalProps & { open: boolean }) {
   return open ? <ModalDialog {...props} /> : null
 }
 
-function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy = false, lightDismiss = false, onSubmit, error, children }: ModalProps) {
+function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy = false, cancelable = false, step, lightDismiss = false, onSubmit, error, children }: ModalProps) {
   const titleId = useId()
   const errorId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [closes, setCloses] = useState(0)
   const focused = useRef<Element | null>(null)
   const wasBusy = useRef(busy)
+  const shownStep = useRef(step)
+  const locked = busy && !cancelable
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!
@@ -70,13 +76,19 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
   useLayoutEffect(() => show(dialogRef.current!), [closes])
   useLayoutEffect(() => {
     const ended = wasBusy.current && !busy
+    const moved = shownStep.current !== step
     wasBusy.current = busy
-    if (!ended) return
+    shownStep.current = step
     const dialog = dialogRef.current!
+    if (moved) {
+      focusStart(dialog)
+      return
+    }
+    if (!ended) return
     const invalid = dialog.querySelector<HTMLElement>(`${FIELD}[aria-invalid="true"]`)
     if (invalid !== null) invalid.focus()
     else if (!dialog.contains(document.activeElement)) focusStart(dialog)
-  }, [busy])
+  }, [busy, step])
 
   const content = (
     <FieldErrorContext value={error ? errorId : undefined}>
@@ -92,18 +104,18 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
       className="modal-card"
       style={{ '--modal-width': `${String(width)}px` } as CSSProperties}
       aria-labelledby={titleId}
-      closedby={busy ? 'none' : lightDismiss ? 'any' : 'closerequest'}
+      closedby={locked ? 'none' : lightDismiss ? 'any' : 'closerequest'}
       onFocus={(event) => {
         focused.current = event.target
       }}
       onCancel={(event) => {
         event.preventDefault()
-        if (!busy) onClose()
+        if (!locked) onClose()
       }}
       onClose={(event) => {
         const dialog = event.currentTarget
         if (!dialog.isConnected || dialog.open) return
-        if (!busy) onClose()
+        if (!locked) onClose()
         setCloses((count) => count + 1)
       }}
     >
@@ -115,7 +127,7 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
           </h1>
           {subtitle !== undefined && <div className="modal-sub">{subtitle}</div>}
         </div>
-        <button type="button" className="modal-close" aria-label="Close" disabled={busy} onClick={onClose}>
+        <button type="button" className="modal-close" aria-label="Close" disabled={locked} onClick={onClose}>
           <CloseIcon size={18} />
         </button>
       </div>

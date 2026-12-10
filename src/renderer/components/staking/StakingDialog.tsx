@@ -42,6 +42,8 @@ export function StakingDialog(props: {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
   const stepRef = useRef<HTMLElement>(null)
+  const focused = useRef<Element | null>(null)
+  const wasBusy = useRef(busy)
 
   useEffect(() => {
     const dialog = dialogRef.current!
@@ -58,6 +60,16 @@ export function StakingDialog(props: {
     if (step === 'form') amountRef.current?.focus()
     else stepRef.current?.focus({ preventScroll: true })
   }, [step])
+  // Controls are disabled during an operation and lose focus; when it ends on the
+  // same step, focus returns to the control that started it.
+  useEffect(() => {
+    const ended = wasBusy.current && !busy
+    wasBusy.current = busy
+    if (!ended || dialogRef.current!.contains(document.activeElement)) return
+    const last = focused.current
+    if (last instanceof HTMLElement && last.isConnected && !last.matches(':disabled')) last.focus()
+    else (amountRef.current ?? stepRef.current)?.focus()
+  }, [busy])
 
   const unstakeEntry = mode.kind === 'unstake' ? props.addresses.find((a) => a.address === mode.address) : undefined
   const subtitle = mode.kind === 'delegate' ? `To ${props.info.serviceLabel ?? 'the staking service'}`
@@ -92,6 +104,7 @@ export function StakingDialog(props: {
   // Native modal focus and Escape; no light-dismiss or backdrop click handler.
   return <dialog ref={dialogRef} className={`staking-dialog staking-dialog--${mode.kind}`} aria-labelledby={titleId}
     closedby={busy ? 'none' : 'closerequest'}
+    onFocus={(event) => { focused.current = event.target }}
     onKeyDown={(event) => { if (event.key === 'Escape' && busy) { event.preventDefault(); event.stopPropagation() } }}
     onClose={() => {
       const dialog = dialogRef.current

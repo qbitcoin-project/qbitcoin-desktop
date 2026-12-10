@@ -72,6 +72,7 @@ for (const outcome of ['unknown', 'rejected']) {
       } else {
         await expect(dialog.getByRole('alert')).toContainText('node rejected')
         await expect(dialog.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+        await expect(dialog.getByLabel('Recipient address')).toBeFocused()
         await dialog.getByRole('button', { name: 'Review', exact: true }).click()
         await dialog.getByRole('button', { name: 'Send', exact: true }).click()
         expect(await calls(page, 'sweepBuild')).toBe(2)
