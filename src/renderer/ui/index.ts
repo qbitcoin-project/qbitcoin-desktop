@@ -1,5 +1,5 @@
 // Barrel for the renderer UI kit. Screens import primitives from here.
-export { Button, type ButtonSize, type ButtonVariant } from './Button'
+export { Button, repeatedClick, type ButtonSize, type ButtonVariant } from './Button'
 export { ContactDialog } from './ContactDialog'
 export { Modal } from './Modal'
 export { Alert, type AlertVariant } from './Alert'
@@ -7,7 +7,7 @@ export { CopyValue } from './CopyValue'
 export { Pill, type PillTone } from './Pill'
 export { Segmented, SegmentedButtons, SegmentedPanel, SegmentedTabs, type SegmentedOption } from './Segmented'
 export { Switch } from './Switch'
-export { Checkbox, LabelInput, PasswordField, TextArea, TextField, type FieldState } from './fields'
+export { Checkbox, LabelInput, PasswordField, TextArea, TextField, submitOnEnter, type FieldState } from './fields'
 export {
   ActivityIcon,
   AlertIcon,

@@ -854,3 +854,23 @@ test('focus survives a finished Max calculation and a failed confirmation', asyn
     await expect(confirm).toBeFocused()
   } finally { await app.close() }
 })
+
+test('the second click of a double-click on Review does not confirm', async () => {
+  const { app, page } = await launchWalletUi('staking=1')
+  try {
+    await openStaking(page)
+    await page.getByRole('button', { name: 'Delegate coins', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delegate coins', exact: true })
+    await dialog.getByRole('textbox', { name: /^Amount to delegate/ }).fill('0.001')
+    await page.keyboard.press('Enter')
+    const confirm = dialog.getByRole('button', { name: 'Confirm delegation', exact: true })
+    const box = (await confirm.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await expect(confirm).toBeFocused()
+    expect(await count(page, 'stakingConfirm')).toBe(0)
+    await confirm.click()
+    await expect.poll(() => count(page, 'stakingConfirm')).toBe(1)
+  } finally { await app.close() }
+})

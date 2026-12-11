@@ -1,0 +1,7 @@
+{
+  "id": "dialog-double-click-and-keyboard-fixes",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "A double-click on Review no longer confirms a send or a stake; Send from a key and Add wallet got small keyboard and screen reader fixes."
+}

@@ -60,7 +60,7 @@ for (const outcome of ['unknown', 'rejected']) {
       await dialog.getByRole('button', { name: 'Enter private key', exact: true }).click()
       await dialog.getByLabel('Private key', { exact: true }).fill('synthetic-fixture-key')
       await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
-      await dialog.getByLabel('Recipient address').fill('recipient-test-address')
+      await dialog.getByLabel('Send to', { exact: true }).fill('recipient-test-address')
       await dialog.getByRole('button', { name: 'Max', exact: true }).click()
       await dialog.getByRole('button', { name: 'Review', exact: true }).click()
       await dialog.getByRole('button', { name: 'Send', exact: true }).click()
@@ -72,7 +72,7 @@ for (const outcome of ['unknown', 'rejected']) {
       } else {
         await expect(dialog.getByRole('alert')).toContainText('node rejected')
         await expect(dialog.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-        await expect(dialog.getByLabel('Recipient address')).toBeFocused()
+        await expect(dialog.getByLabel('Send to', { exact: true })).toBeFocused()
         await dialog.getByRole('button', { name: 'Review', exact: true }).click()
         await dialog.getByRole('button', { name: 'Send', exact: true }).click()
         expect(await calls(page, 'sweepBuild')).toBe(2)

@@ -25,6 +25,7 @@ function focusStart(dialog: HTMLDialogElement): void {
   const root = dialog.querySelector(':scope > .modal-form') ?? dialog
   const target = root.querySelector<HTMLElement>(`:scope > .modal-body ${FIELD}`)
     ?? root.querySelector<HTMLElement>(':scope > .modal-body .modal-summary')
+    ?? root.querySelector<HTMLElement>(':scope > .modal-body [data-modal-start]:not(:disabled)')
     ?? root.querySelector<HTMLElement>(':scope > .modal-foot button:not(:disabled)')
   target?.focus()
 }

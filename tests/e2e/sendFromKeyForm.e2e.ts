@@ -19,13 +19,14 @@ async function enterKey(page: Page) {
 test('Enter moves a key send through its steps and each step takes focus', async () => {
   const { app, page } = await launchWalletUi('sweep=1')
   try {
+    await expect(page.getByRole('button', { name: 'Enter private key', exact: true })).toBeFocused()
     const { dialog, key } = await enterKey(page)
     // Enter that confirms an IME candidate must not continue.
     await key.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })
     expect(await calls(page, 'sweepScan')).toBe(0)
     await key.press('Enter')
-    const recipient = dialog.getByLabel('Recipient address', { exact: true })
-    const amount = dialog.getByRole('textbox', { name: /^Amount in / })
+    const recipient = dialog.getByLabel('Send to', { exact: true })
+    const amount = dialog.getByRole('textbox', { name: /^Amount \(/ })
     await expect(recipient).toBeFocused()
     expect(await calls(page, 'sweepScan')).toBe(1)
 
@@ -115,8 +116,8 @@ test('a review that fails keeps the dialog locked while it runs and returns focu
   try {
     const { dialog, key } = await enterKey(page)
     await key.press('Enter')
-    const recipient = dialog.getByLabel('Recipient address', { exact: true })
-    const amount = dialog.getByRole('textbox', { name: /^Amount in / })
+    const recipient = dialog.getByLabel('Send to', { exact: true })
+    const amount = dialog.getByRole('textbox', { name: /^Amount \(/ })
     await recipient.fill('recipient-test-address')
     await amount.fill('5')
     await dialog.getByRole('button', { name: 'Review', exact: true }).click()
@@ -132,5 +133,26 @@ test('a review that fails keeps the dialog locked while it runs and returns focu
     await expect(recipient).toBeFocused()
     await recipient.fill('other-test-address')
     await expect(dialog.getByRole('alert')).toHaveCount(0)
+  } finally { await app.close() }
+})
+
+test('the second click of a double-click on Review does not press Send', async () => {
+  const { app, page } = await launchWalletUi('sweep=1')
+  try {
+    const { dialog, key } = await enterKey(page)
+    await key.press('Enter')
+    await dialog.getByLabel('Send to', { exact: true }).fill('recipient-test-address')
+    await dialog.getByRole('button', { name: 'Max', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Review', exact: true }).click()
+    const send = dialog.getByRole('button', { name: 'Send', exact: true })
+    const box = (await send.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await expect(send).toBeFocused()
+    expect(await calls(page, 'sweepConfirm')).toBe(0)
+    await send.click()
+    await expect(dialog.getByRole('region', { name: 'Transaction broadcast', exact: true })).toBeFocused()
+    expect(await calls(page, 'sweepConfirm')).toBe(1)
   } finally { await app.close() }
 })

@@ -155,6 +155,30 @@ test('a key pasted with a compression flag is imported and backed up without it'
   } finally { await app.close() }
 })
 
+test('Enter in the private key field adds the wallet once the key is read', async () => {
+  const { app, page } = await launch()
+  const scalar = new Uint8Array(32).fill(5)
+  const wif = encodeWif(scalar, 'mainnet')
+  const address = addressFromPubkey(getPublicKey(scalar), 'ecdsa', 'mainnet')
+  scalar.fill(0)
+  try {
+    await page.getByRole('button', { name: 'Add wallet', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: 'Private key', exact: true }).click()
+    await acceptPrivacy(dialog)
+    const key = dialog.getByRole('textbox', { name: 'Private key', exact: true })
+    await key.fill(wif)
+    // The key is still being read: nothing to add yet, and no line break.
+    await key.press('Enter')
+    await expect(dialog.locator('code')).toHaveText(address)
+    expect(await key.inputValue() === wif).toBe(true)
+    await key.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await openReveal(page, true)
+    await expect(dialog.getByText(`Address: ${address}`, { exact: true })).toBeVisible()
+  } finally { await app.close() }
+})
+
 test('an in-transit backup from another wallet cannot populate a new dialog', async () => {
   const { app, page } = await launch()
   try {

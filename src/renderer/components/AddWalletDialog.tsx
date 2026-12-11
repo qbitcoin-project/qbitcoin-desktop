@@ -8,7 +8,7 @@ import { useOperation } from '../lib/useOperation'
 import { brand } from '../brand'
 import { resetWalletData, setWallets, useWallets } from '../lib/walletData'
 import { wallet } from '../lib/wallet'
-import { Alert, AtomIcon, Button, Modal, PasswordField, Pill, Segmented, TextArea, TextField } from '../ui'
+import { Alert, AtomIcon, Button, Modal, PasswordField, Pill, Segmented, TextArea, TextField, submitOnEnter } from '../ui'
 
 type Mode = 'watch' | 'seed' | 'key'
 type Kind = 'descriptor' | 'xpub' | 'addresses'
@@ -152,6 +152,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
               rows={3}
               value={text}
               onChange={(e) => setText(e.target.value)}
+              onKeyDown={submitOnEnter}
               placeholder="WIF private key (e.g. from the node's dumpprivkey)"
               state={error !== null ? 'error' : 'default'}
               hint="One key = one fixed address. Change from sends returns to that same address."

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 export type FieldState = 'default' | 'error' | 'success'
@@ -138,6 +138,12 @@ export function TextArea({ label, hint, state = 'default', mono = false, id, row
       {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClassName}>{hint}</div>}
     </div>
   )
+}
+
+export function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (event.key !== 'Enter' || event.shiftKey) return
+  event.preventDefault()
+  if (!event.nativeEvent.isComposing) event.currentTarget.form?.requestSubmit()
 }
 
 interface LabelInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'onBlur'> {

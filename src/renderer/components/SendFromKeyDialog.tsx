@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { AddressAlgo, SendPreview, SweepScan } from '../../shared/protocol'
 import { sendRecovery } from '../../shared/sendErrors'
 import { DelegationNotice } from './DelegationNotice'
@@ -9,7 +9,7 @@ import { useOperation } from '../lib/useOperation'
 import { formatNative, parseNative } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { useAssetLabel } from '../lib/walletData'
-import { Alert, AtomIcon, Button, Modal, Pill, Segmented, TextArea, TextField } from '../ui'
+import { Alert, AtomIcon, Button, Modal, Pill, Segmented, TextArea, TextField, repeatedClick, submitOnEnter } from '../ui'
 import './SendFromKeyDialog.css'
 
 // "Send from a key" — the one-dialog quick path: paste a WIF, see its balance,
@@ -26,12 +26,6 @@ type Step = 'key' | 'form' | 'review' | 'done'
 
 const ALGO_LABEL: Record<AddressAlgo, string> = { ecdsa: 'ECDSA', schnorr: 'Schnorr', falcon512: 'Falcon-512' }
 const INVALID_AMOUNT = 'Enter a valid amount.'
-
-function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
-  if (event.key !== 'Enter' || event.shiftKey) return
-  event.preventDefault()
-  if (!event.nativeEvent.isComposing) event.currentTarget.form?.requestSubmit()
-}
 
 export function SendFromKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <SendFromKeyForm onClose={onClose} /> : null
@@ -178,7 +172,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" className="sweep-action" disabled={busy || retrySubmission} onClick={() => setStep('form')}>
           Back
         </Button>
-        <Button className="sweep-action" disabled={busy} onClick={() => void confirm()}>
+        <Button className="sweep-action" disabled={busy} onClick={(event) => { if (!repeatedClick(event)) void confirm() }}>
           {busy ? 'Sending…' : retrySubmission ? 'Check again' : 'Send'}
         </Button>
       </>
@@ -198,7 +192,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
           : undefined
 
   return (
-    <Modal open busy={busy} cancelable={step === 'key'} step={step} onClose={close} onSubmit={submit} error={step === 'key' && !access.active ? null : error}
+    <Modal open busy={busy} cancelable={step === 'key'} step={step === 'key' && access.capture === 'loading' ? 'loading' : step} onClose={close} onSubmit={submit} error={step === 'key' && !access.active ? null : error}
       title="Send from a key" subtitle={subtitle} width={470} footer={<Fragment key={step}>{footer}</Fragment>}>
       <div className="sweep-body">
         {step === 'key' && (
@@ -257,7 +251,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
               </Alert>
             ) : (
               <>
-                <TextField label="Send to" mono value={recipient} onChange={(e) => { setRecipient(e.target.value); setError(null) }} placeholder="Recipient address (e.g. your own wallet)" aria-label="Recipient address" />
+                <TextField label="Send to" mono value={recipient} onChange={(e) => { setRecipient(e.target.value); setError(null) }} placeholder="Recipient address (e.g. your own wallet)" />
                 <div className="sweep-amount-row">
                   <div className="sweep-amount-field">
                     <TextField
@@ -272,7 +266,6 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
                         setError(null)
                       }}
                       placeholder={sendMax ? 'Entire balance (minus fee)' : '0.0'}
-                      aria-label={`Amount in ${asset}`}
                       state={error === INVALID_AMOUNT ? 'error' : 'default'}
                     />
                   </div>

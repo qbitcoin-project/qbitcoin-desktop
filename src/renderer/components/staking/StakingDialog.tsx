@@ -3,7 +3,7 @@ import type { StakingAddressView, StakingAlgo, StakingInfo, StakingOperationStat
 import { validateAmount } from '../../lib/amountValidation'
 import { shortHash } from '../../lib/format'
 import { keyName, operationTitle } from '../../lib/stakingView'
-import { Alert, Button, CopyValue, Segmented } from '../../ui'
+import { Alert, Button, CopyValue, Segmented, repeatedClick } from '../../ui'
 import { CloseIcon } from '../../ui/icons'
 import { AmountField, KEY_HINT, KEY_SHORT, OPERATION_FEEDBACK, previewTitle, type StakingFormat } from './shared'
 
@@ -94,7 +94,7 @@ export function StakingDialog(props: {
     const back = mode.kind === 'delegate' || mode.kind === 'unstake'
     footer = <>
       <Button variant="secondary" disabled={busy} onClick={back ? props.onBack : onClose}>{back ? 'Back' : 'Cancel'}</Button>
-      <Button disabled={busy} onClick={props.onConfirm}>{busy ? 'Saving and sending…' : CONFIRM[mode.kind]}</Button>
+      <Button disabled={busy} onClick={(event) => { if (!repeatedClick(event)) props.onConfirm() }}>{busy ? 'Saving and sending…' : CONFIRM[mode.kind]}</Button>
     </>
   } else if (step === 'result' && props.result !== null) {
     body = <ResultView result={props.result} preview={preview} operations={props.operations} stepRef={stepRef} />

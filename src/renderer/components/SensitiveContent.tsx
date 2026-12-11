@@ -79,7 +79,7 @@ function StartSession({ access, label, screen, onStart }: { access: SensitiveAcc
   }
   return (
     <>
-      <Button fullWidth variant={screen ? 'primary' : 'secondary'} size={screen ? 'cta' : 'md'} data-testid="privacy-continue" aria-describedby={hintId}
+      <Button fullWidth variant={screen ? 'primary' : 'secondary'} size={screen ? 'cta' : 'md'} data-testid="privacy-continue" data-modal-start={screen ? undefined : ''} aria-describedby={hintId}
         disabled={access.capture === 'loading' || access.preparing} onClick={() => void start()}>
         {access.preparing ? 'Preparing…' : failed ? 'Try again' : label}
       </Button>
