@@ -35,6 +35,8 @@ import {
   validateAddress,
 } from '../../../src/main/crypto'
 import { PROFILE } from '../../../src/main/brand/profile'
+import { inspectWifKey } from '../../../src/main/wallet/keyWallet'
+import { decodeWalletWif } from '../../../src/main/wallet/keyWif'
 
 // BRAND FILE: pins of this build's chain profile and of the facade bound to
 // it. Each brand keeps its own copy of this file with its own expected values -
@@ -94,12 +96,15 @@ describe('chain profile', () => {
 describe('bound facade — goldens from the test mnemonic and the key 0x11…11', () => {
   const PINS: Record<
     Network,
-    { classical: string; pqFromScripthash: string; wif: string; falconSeed: string; falconAddress: string }
+    { classical: string; pqFromScripthash: string; wif: string; flaggedWif: string; falconSeed: string; falconAddress: string }
   > = {
     mainnet: {
       classical: 'bqhMerNwWjSQcUzcQJKuvNE9rZV4iHS3rZd',
       pqFromScripthash: '3uJULrkN8zHk2thCUZ16qUH5gxmUC5qiPe2LYi57dyjX5y7P5KL8',
       wif: '5HwoXVkHoRM8sL2KmNRS217n1g8mPPBomrY7yehCuXC1115WWsh',
+      // The same key as Bitcoin wallet libraries export it: the 32 bytes plus the
+      // 0x01 compression flag. The wallet reads it as the key above.
+      flaggedWif: 'KwntMbt59tTsj8xqpqYqRRWufyjGunvhSyeMo3NTYpFYzZbXJ5Hp',
       // THESE VALUES FREEZE THE SCHEME: the seed at m/512'/2009'/0'/0'/0' is
       // the input to Falcon keygen — if it moves, PQ funds stop being
       // recoverable from their mnemonic. A failure is a derivation break to
@@ -111,6 +116,7 @@ describe('bound facade — goldens from the test mnemonic and the key 0x11…11'
       classical: 'btqmvJWPpoj26LsmeuDGGo3PWdo3JXCtpt9Q',
       pqFromScripthash: '3ua3op5gua7tCsm7umHUtVKpawHVkomT3Cgvu6b7Pe2iYgqQAgz8u',
       wif: '91iS7EZqPeRGqPXcPiKLtbfjfLVUYYj17oQ54H3iFFw3n1UmZSS',
+      flaggedWif: 'cN9spWsvaxA8taS7DFMxnk1yJD2gaF2PX1npuTpy3vuZFJdwavaw',
       // coin_type 1 — byte-identical to the pre-registration placeholder, which
       // keeps wallets created before 2009 landed discoverable on testnet.
       falconSeed: 'b6dea86561688767533b3b5946927c774223ada26fdd10d8811876177c5cb569b1f0d37757a7fc07e4371afc91a56ff3',
@@ -137,6 +143,13 @@ describe('bound facade — goldens from the test mnemonic and the key 0x11…11'
         const wif = encodeWif(PRIV, network)
         expect(wif).toBe(PINS[network].wif)
         expect(toHex(decodeWif(wif, network).payload)).toBe(toHex(PRIV))
+      })
+
+      it('imports the key with a compression flag as the same key and address', async () => {
+        const decoded = decodeWalletWif(PINS[network].flaggedWif, network)
+        expect(toHex(decoded.payload)).toBe(toHex(PRIV))
+        decoded.payload.fill(0)
+        expect((await inspectWifKey(PINS[network].flaggedWif, network)).addresses.ecdsa).toBe(PINS[network].classical)
       })
 
       it('stretches the PQ leaf to the frozen Falcon seed and keygens from it', async () => {

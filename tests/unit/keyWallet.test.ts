@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   SchnorrDisabledError,
+  encodeBase58Check,
   fromHex,
   getPublicKey,
   schnorrGetPublicKey,
@@ -12,13 +13,16 @@ import {
   addressFromPubkey,
   encodeWif,
 } from '../../src/main/crypto'
+import { PROFILE } from '../../src/main/brand/profile'
 import type { Algo, UnsignedTx } from '../../src/main/wallet/buildTx'
 import {
   createKeyAddressSource,
   importedKeyFromStored,
+  importedKeyFromWif,
   inspectWifKey,
   keyReceiveOps,
   signUnsignedTxWithKey,
+  storedKeyWif,
   type ImportedKey,
 } from '../../src/main/wallet/keyWallet'
 
@@ -139,5 +143,43 @@ describe('inspectWifKey', () => {
   it('propagates WIF validation errors (wrong network)', async () => {
     const testnetWif = encodeWif(PRIV, 'testnet')
     await expect(inspectWifKey(testnetWif, 'mainnet')).rejects.toThrow(/testnet/)
+  })
+})
+
+describe('a WIF with the Bitcoin compression flag', () => {
+  // The same key as Bitcoin wallet libraries export it (K/L on mainnet).
+  const FLAGGED = encodeBase58Check(Uint8Array.of(PROFILE.wifVersion.mainnet), Uint8Array.from([...PRIV, 1]))
+
+  it('inspects and imports as the same key and address', async () => {
+    const opts = { includeSchnorr: true }
+    expect(await inspectWifKey(FLAGGED, 'mainnet', opts)).toEqual(await inspectWifKey(WIF, 'mainnet', opts))
+    const key = await importedKeyFromWif(FLAGGED, 'mainnet')
+    try {
+      expect(toHex(key.privateKey)).toBe(toHex(PRIV))
+      expect(key.address).toBe(addressFromPubkey(getPublicKey(PRIV), 'ecdsa', 'mainnet'))
+    } finally { key.privateKey.fill(0) }
+  })
+
+  it('is stored in the canonical form', async () => {
+    const key = await importedKeyFromWif(FLAGGED, 'mainnet')
+    try { expect(storedKeyWif(key, FLAGGED, 'mainnet')).toBe(WIF) }
+    finally { key.privateKey.fill(0) }
+  })
+})
+
+describe('storedKeyWif', () => {
+  const key = (overrides: Partial<ImportedKey>): ImportedKey => ({
+    algo: 'ecdsa', privateKey: PRIV, publicKey: getPublicKey(PRIV), address: 'unused', ...overrides,
+  })
+
+  it('keeps a canonical classical WIF byte for byte', () => {
+    expect(storedKeyWif(key({}), WIF, 'mainnet')).toBe(WIF)
+    expect(storedKeyWif(key({ algo: 'schnorr' }), WIF, 'mainnet')).toBe(WIF)
+  })
+
+  it('keeps delegated and Falcon WIFs as pasted', () => {
+    const delegation = { delegatePubkeyhash: new Uint8Array(20), redeemScript: new Uint8Array(1) }
+    expect(storedKeyWif(key({ delegation }), 'pasted-delegated', 'mainnet')).toBe('pasted-delegated')
+    expect(storedKeyWif(key({ algo: 'falcon512' }), 'pasted-falcon', 'mainnet')).toBe('pasted-falcon')
   })
 })

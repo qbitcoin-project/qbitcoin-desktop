@@ -17,7 +17,6 @@ import type { BlobStore, Sealer } from './meta'
 // unopenable. The import UI warns that the recovery phrase does NOT back up
 // imported keys.
 export interface StoredKey {
-  /** The key exactly as imported (WIF string). */
   readonly wif: string
   /** Which algorithm the user imported it as (the WIF alone can't tell). */
   readonly algo: Algorithm

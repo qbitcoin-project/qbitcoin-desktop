@@ -9,9 +9,6 @@ export interface WalletWif extends DecodedWif {
   readonly delegatePubkeyhash?: Uint8Array
 }
 
-/** Decode once, then validate the ordinary or delegated envelope. Ordinary
- * payload rules match the crypto WIF codec, including compressed-key rejection.
- * All returned private bytes belong to the caller. */
 export function decodeWalletWif(wif: string, network: Network): WalletWif {
   let decoded: ReturnType<typeof decodeBase58Check>
   try { decoded = decodeBase58Check(wif.trim(), 1) }
@@ -24,11 +21,9 @@ export function decodeWalletWif(wif: string, network: Network): WalletWif {
     if (detected !== network) throw new WifNetworkError(network, detected)
     const delegated = version[0] !== PROFILE.wifVersion[network]
     const hashLength = delegated ? (version[0] === DELEGATION?.[network].wifHash256 ? 32 : 20) : 0
-    const keyLength = payload.length - hashLength
+    const flagged = !delegated && payload.length === 33 && payload[32] === 1
+    const keyLength = flagged ? 32 : payload.length - hashLength
     if (keyLength !== 32 && keyLength !== FALCON512_KEYPAIR_BYTES) {
-      if (!delegated && keyLength === 33 && payload[32] === 1) {
-        throw new WifError("This looks like a Bitcoin compressed-key WIF (trailing 0x01 flag). This chain's WIF carries the raw 32-byte key with no flag.")
-      }
       throw new WifError(delegated ? 'Invalid delegated private-key length.' : `Unsupported private-key payload: ${keyLength} bytes (expected 32 or ${FALCON512_KEYPAIR_BYTES}).`)
     }
     const key = payload.slice(0, keyLength)

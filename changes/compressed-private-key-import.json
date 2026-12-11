@@ -1,0 +1,7 @@
+{
+  "id": "compressed-private-key-import",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "Private keys exported in Bitcoin's compressed format can now be imported and used in Send from a key."
+}

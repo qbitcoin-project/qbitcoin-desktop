@@ -20,7 +20,7 @@ import { AddressService, type WalletVault } from '../wallet/AddressService'
 import { createSeedAddressSource, type AddressSource } from '../wallet/AddressSource'
 import { KeyStore } from '../wallet/keyStore'
 import { ImportedKeySession } from '../wallet/ImportedKeySession'
-import { buildSignedTransactionWithKey, createKeyAddressSource, importedKeyFromStored, importedKeyFromWif, inspectWifKey, keyInputBytes, keyReceiveOps, ordinaryKeyAddress, signUnsignedTxWithKey, type ImportedKey } from '../wallet/keyWallet'
+import { buildSignedTransactionWithKey, createKeyAddressSource, importedKeyFromStored, importedKeyFromWif, inspectWifKey, keyInputBytes, keyReceiveOps, ordinaryKeyAddress, signUnsignedTxWithKey, storedKeyWif, type ImportedKey } from '../wallet/keyWallet'
 import { encodeDelegatePubkeyhash } from '../wallet/delegation'
 import { SeedStore } from '../wallet/seedStore'
 import { WalletBackupService } from '../wallet/WalletBackupService'
@@ -683,6 +683,7 @@ export function createWalletCore(): WalletCore {
   const addKeyWallet = async (label: string, wif: string, algoHint?: AddressAlgo): Promise<readonly WalletInfo[]> => {
     const cleanWif = wif.trim()
     const key = await importedKeyFromWif(cleanWif, NETWORK, algoHint)
+    const storedWif = storedKeyWif(key, cleanWif, NETWORK)
     key.privateKey.fill(0) // the session re-materializes on demand
     const algo = key.algo
     if (algo === 'schnorr' && !isSchnorrEnabled()) throw new Error('Schnorr keys are not enabled yet.')
@@ -692,7 +693,7 @@ export function createWalletCore(): WalletCore {
 
     const id = randomUUID()
     const store = new KeyStore(new FileVaultStorage(join(walletDir(userData, id), 'key.json')), vault)
-    await store.save({ wif: cleanWif, algo, address: key.address,
+    await store.save({ wif: storedWif, algo, address: key.address,
       ...(key.delegation !== undefined ? { delegatePubkeyhash: encodeDelegatePubkeyhash(key.delegation.delegatePubkeyhash, NETWORK) } : {}),
     })
     const name = label.trim()

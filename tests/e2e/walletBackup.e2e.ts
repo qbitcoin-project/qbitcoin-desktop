@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { _electron as electron, expect, test, type Page } from '@playwright/test'
-import { falcon512KeygenFromSeed, getPublicKey, schnorrGetPublicKey } from '@qbtc/crypto'
+import { decodeBase58Check, encodeBase58Check, falcon512KeygenFromSeed, getPublicKey, schnorrGetPublicKey } from '@qbtc/crypto'
 import { addressFromPubkey, encodeWif } from '../../src/main/crypto'
 import { acceptPrivacy, focusApp, focusedWindow, freshUserData } from './privacyHelpers'
 import type { BridgeApi } from '../../src/shared/bridge'
@@ -127,6 +127,33 @@ for (const algo of ['ecdsa', 'schnorr', 'falcon512'] as const) {
     } finally { await app.close() }
   })
 }
+
+test('a key pasted with a compression flag is imported and backed up without it', async () => {
+  const { app, page } = await launch()
+  const scalar = new Uint8Array(32).fill(1)
+  const wif = encodeWif(scalar, 'mainnet')
+  const address = addressFromPubkey(getPublicKey(scalar), 'ecdsa', 'mainnet')
+  // The same key as Bitcoin wallet libraries export it: the 32 bytes plus 0x01.
+  const flagged = encodeBase58Check(decodeBase58Check(wif, 1).version, Uint8Array.from([...scalar, 1]))
+  scalar.fill(0)
+  try {
+    expect(flagged).not.toBe(wif)
+    await page.getByRole('button', { name: 'Add wallet', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: 'Private key', exact: true }).click()
+    await acceptPrivacy(dialog)
+    await dialog.getByRole('textbox', { name: 'Private key', exact: true }).fill(flagged)
+    await expect(dialog.locator('code')).toHaveText(address)
+    await dialog.getByRole('button', { name: 'Add wallet', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await openReveal(page, true)
+    const secret = page.getByTestId('backup-secret')
+    await expect(secret).toBeVisible()
+    // Boolean assertions keep the key out of failure reports.
+    expect(await secret.textContent() === wif).toBe(true)
+    await expect(dialog.getByText(`Address: ${address}`, { exact: true })).toBeVisible()
+  } finally { await app.close() }
+})
 
 test('an in-transit backup from another wallet cannot populate a new dialog', async () => {
   const { app, page } = await launch()

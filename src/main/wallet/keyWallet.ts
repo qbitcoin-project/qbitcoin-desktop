@@ -18,6 +18,7 @@ import {
 } from '@qbtc/crypto'
 import {
   addressFromPubkey,
+  encodeWif,
   sighashCommitsTokenId,
 } from '../crypto'
 import type { AddressOps } from '../vault/orchestrator'
@@ -72,6 +73,10 @@ export async function importedKeyFromStored(stored: StoredKey, network: Network)
 export async function importedKeyFromWif(wif: string, network: Network, algoHint?: Algorithm): Promise<ImportedKey> {
   const decoded = decodeWalletWif(wif, network)
   return materializeKey({ wif, algo: algoHint ?? decoded.candidates[0]!, address: '' }, decoded, network)
+}
+
+export function storedKeyWif(key: ImportedKey, pastedWif: string, network: Network): string {
+  return key.algo !== 'falcon512' && key.delegation === undefined ? encodeWif(key.privateKey, network) : pastedWif
 }
 
 async function materializeKey(stored: StoredKey, decoded: WalletWif, network: Network): Promise<ImportedKey> {
