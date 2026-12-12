@@ -82,6 +82,7 @@ const methods = {
     return nodeSettings()
   },
   setOwnNode: (url) => {
+    if (url.includes('unreachable')) throw new Error('Could not reach that node.')
     Object.assign(nodes, { ownUrl: url, selected: 'own' })
     return nodeSettings()
   },

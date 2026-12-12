@@ -1,6 +1,7 @@
 /* global window, URLSearchParams */
 // The optional sweep case only accepts synthetic fixture data, with no main process API.
-const sweep = new URLSearchParams(window.location.search).has('sweep')
+const query = new URLSearchParams(window.location.search)
+const sweep = query.has('sweep')
 window.privacy = {
   getCaptureStatus: async () => ({ ok: true, value: sweep ? 'best-effort' : 'error' }),
   begin: async () => ({ ok: true, value: { sessionId: 'fixture-session', deadline: Date.now() + 120000 } }),
@@ -9,3 +10,20 @@ window.privacy = {
   onRevoked: () => () => {},
 }
 window.updater = { onEvent: () => () => {} }
+if (query.has('touch-id')) {
+  let enabled = false
+  window.touchIdTest = { calls: [] }
+  window.walletTouchId = {
+    status: async () => ({ enabled, availability: 'available', needsSetup: false, offer: false, entryReady: false }),
+    enable: async (password) => {
+      window.touchIdTest.calls.push('enable')
+      if (password !== 'right') throw new Error('Incorrect password.')
+      enabled = true
+    },
+    disable: async () => {
+      enabled = false
+      return 'disabled'
+    },
+    cancel: async () => {},
+  }
+}

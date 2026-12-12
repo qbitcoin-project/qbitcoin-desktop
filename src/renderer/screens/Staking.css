@@ -218,6 +218,8 @@
 /* Keep actions still when blur switches help text to validation feedback. */
 .staking-amount-hint { display: grid; }
 .staking-amount-hint > span { grid-area: 1 / 1; }
+.staking-amount-hint > .field-error { margin-top: 0; }
+.staking-amount-off { visibility: hidden; }
 
 @media (max-width: 700px) {
   .staking-page { padding: 20px 16px; }

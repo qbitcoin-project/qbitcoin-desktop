@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import type { StakingAddressView, StakingAlgo, StakingInfo, StakingOperationState, StakingOperationView, StakingPreview, StakingResult } from '../../../shared/staking'
 import { validateAmount } from '../../lib/amountValidation'
 import { shortHash } from '../../lib/format'
 import { keyName, operationTitle } from '../../lib/stakingView'
-import { Alert, Button, CopyValue, Segmented, repeatedClick } from '../../ui'
+import { useFieldErrors } from '../../lib/useFieldErrors'
+import { Alert, Button, CopyValue, LiveRegion, Segmented, repeatedClick } from '../../ui'
 import { CloseIcon } from '../../ui/icons'
 import { AmountField, KEY_HINT, KEY_SHORT, OPERATION_FEEDBACK, previewTitle, type StakingFormat } from './shared'
 
@@ -122,6 +123,7 @@ export function StakingDialog(props: {
       {body}
     </div>
     <div className="staking-dialog-foot">{footer}</div>
+    <LiveRegion />
   </dialog>
 }
 
@@ -141,13 +143,15 @@ function Steps({ step }: { step: DialogStep }) {
   </ol>
 }
 
-/** Neutral until the user leaves an invalid value or asks for a review. */
-function useAmountState(value: string, validation: { atomic: bigint | null; error: string | null }) {
-  const [touched, setTouched] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
-  const error = validation.error ?? (value.trim() === '' ? 'Enter an amount or use Max.' : null)
-  const shown = submitted ? error !== null : touched && validation.error !== null
-  return { error, shown, touch: () => setTouched(true), submit: () => setSubmitted(true), reset: () => { setTouched(false); setSubmitted(false) } }
+function useAmountErrors(value: string, validation: { error: string | null }, amountRef: RefObject<HTMLInputElement | null>) {
+  const errors = { amount: validation.error ?? (value.trim() === '' ? 'Enter an amount or use Max.' : null) }
+  const check = useFieldErrors(errors)
+  const { ref, onInput, onBlur } = check.field('amount')
+  const inputRef = useCallback((node: HTMLInputElement | null) => {
+    amountRef.current = node
+    ref(node)
+  }, [amountRef, ref])
+  return { error: errors.amount, shown: check.visible('amount'), inputRef, onInput, onBlur, submit: check.submit, clear: () => check.clear('amount') }
 }
 
 function DelegateFormView({ info, fmt, ordinaryAtomic, busy, error, delegateForm: form, onDelegateForm, onMax, onReview, formId, amountRef }: {
@@ -158,13 +162,12 @@ function DelegateFormView({ info, fmt, ordinaryAtomic, busy, error, delegateForm
 }) {
   const amountId = useId()
   const validation = validateAmount(form.amount, { minimum: info.minimumAtomic === undefined ? null : BigInt(info.minimumAtomic) })
-  const amount = useAmountState(form.amount, validation)
+  const amount = useAmountErrors(form.amount, validation, amountRef)
   const help = `${info.minimumAtomic === undefined ? '' : `Minimum ${fmt.money(info.minimumAtomic)} per transfer. `}The network fee is paid from your ordinary coins.${info.minimumVerified ? '' : ' The service hasn’t confirmed this minimum yet.'}`
   const commission = info.commission?.trim()
   return <form id={formId} className="staking-dialog-form" noValidate onSubmit={(event) => {
-    event.preventDefault(); amount.submit()
-    if (validation.atomic !== null && validation.error === null) onReview(validation.atomic, form.max)
-    else amountRef.current?.focus()
+    event.preventDefault()
+    if (amount.submit() && validation.atomic !== null) onReview(validation.atomic, form.max)
   }}>
     <fieldset className="staking-fields" disabled={busy}>
       <div>
@@ -174,9 +177,9 @@ function DelegateFormView({ info, fmt, ordinaryAtomic, busy, error, delegateForm
         <p className="staking-hint">{KEY_HINT[form.algo]}</p>
       </div>
       <AmountField id={amountId} label="Amount" ariaLabel={`Amount to delegate (${fmt.asset})`} asset={fmt.asset} value={form.amount} max={form.max}
-        help={help} error={amount.error} shown={amount.shown} inputRef={amountRef} onBlur={amount.touch}
-        onChange={(value) => { onDelegateForm({ ...form, amount: value, max: false }); amount.reset() }}
-        onMax={() => void onMax().then((filled) => { if (filled) amount.reset() })} />
+        help={help} error={amount.error} shown={amount.shown} inputRef={amount.inputRef} onInput={amount.onInput} onBlur={amount.onBlur}
+        onChange={(value) => onDelegateForm({ ...form, amount: value, max: false })}
+        onMax={() => void onMax().then((filled) => { if (filled) amount.clear() })} />
       {ordinaryAtomic !== undefined && <p className="staking-muted">Ordinary coins: {fmt.money(ordinaryAtomic)}</p>}
       {commission !== undefined && commission !== '' && <p className="staking-muted">Service commission: {commission}</p>}
     </fieldset>
@@ -206,19 +209,18 @@ function UnstakeFormView({ entry, fmt, busy, error, unstakeForm: form, onUnstake
   const amountId = useId()
   const available = BigInt(entry.availableAtomic ?? entry.matureAtomic)
   const validation = validateAmount(form.amount, { available })
-  const amount = useAmountState(form.amount, validation)
+  const amount = useAmountErrors(form.amount, validation, amountRef)
   const unavailable = busy || entry.stale || available === 0n
   return <form id={formId} className="staking-dialog-form" noValidate onSubmit={(event) => {
-    event.preventDefault(); amount.submit()
-    if (!unavailable && validation.atomic !== null && validation.error === null) onReview(validation.atomic, form.max)
-    else if (!unavailable) amountRef.current?.focus()
+    event.preventDefault()
+    if (!unavailable && amount.submit() && validation.atomic !== null) onReview(validation.atomic, form.max)
   }}>
     <fieldset className="staking-fields" disabled={unavailable}>
       <AmountField id={amountId} label="Amount you receive" ariaLabel={`Amount you receive (${fmt.asset})`} asset={fmt.asset} value={form.amount} max={form.max}
         help="The network fee is paid from staking; the remainder stays delegated." error={amount.error} shown={amount.shown}
-        inputRef={amountRef} onBlur={amount.touch}
-        onChange={(value) => { onUnstakeForm({ amount: value, max: false }); amount.reset() }}
-        onMax={() => void onMax().then((filled) => { if (filled) amount.reset() })} />
+        inputRef={amount.inputRef} onInput={amount.onInput} onBlur={amount.onBlur}
+        onChange={(value) => onUnstakeForm({ amount: value, max: false })}
+        onMax={() => void onMax().then((filled) => { if (filled) amount.clear() })} />
       <p className="staking-muted">{entry.stale ? 'Available: refresh required before unstaking.' : `Available: ${fmt.money(available)} before fees. Max excludes frozen coins and coins reserved by pending operations.`}</p>
     </fieldset>
     {entry.stale && <Alert variant="warning">Staking data is stale. Close this window and refresh before continuing.</Alert>}

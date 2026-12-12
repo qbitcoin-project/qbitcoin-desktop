@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { launchWalletUi } from './walletUiHelpers'
 
 const calls = (page: Page, method: string) => page.evaluate((name) => (window as unknown as { walletUiTest: { calls: { method: string }[] } }).walletUiTest.calls.filter((c) => c.method === name).length, method)
+const spoken = (dialog: Locator) => dialog.locator('[data-live-region]')
 
-test('Enter submits a dialog form, and does nothing while the form is incomplete', async () => {
+test('Enter submits a dialog form, and an incomplete form says what is missing', async () => {
   const { app, page } = await launchWalletUi('accounts=1')
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -11,22 +12,67 @@ test('Enter submits a dialog form, and does nothing while the form is incomplete
     await rename('Imported key').click()
     const dialog = page.getByRole('dialog', { name: 'Rename wallet', exact: true })
     const name = dialog.getByLabel('Wallet name', { exact: true })
+    await expect(name).toHaveAttribute('required', '')
     await name.fill('')
-    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
     await name.press('Enter')
     await expect(dialog).toBeVisible()
+    await expect(name).toHaveAttribute('aria-invalid', 'true')
+    await expect(name).toHaveAccessibleDescription('Error: Enter a name.')
+    await expect(dialog.getByText('Enter a name.')).toBeVisible()
+    await expect(name).toBeFocused()
     expect(await calls(page, 'renameWallet')).toBe(0)
+    // The focused field reads its own error, so nothing is announced on top of it.
+    await page.waitForTimeout(700)
+    await expect(spoken(dialog)).toHaveText('')
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
     await name.fill('Cold key')
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(dialog.getByText('Enter a name.')).toHaveCount(0)
     await name.press('Enter')
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText('Cold key', { exact: true })).toBeVisible()
     await expect(rename('Cold key')).toBeFocused()
 
+    // The next time the dialog opens, the earlier error is gone.
+    await rename('Cold key').click()
+    await name.fill('')
+    await name.press('Enter')
+    await expect(name).toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('Escape')
+    await rename('Cold key').click()
+    await expect(name).toHaveValue('Cold key')
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('Escape')
+
     await page.getByRole('button', { name: 'Add contact', exact: true }).click()
     const contact = page.getByRole('dialog', { name: 'Add contact', exact: true })
-    await contact.getByLabel('Contact name', { exact: true }).fill('Alice')
+    const who = contact.getByLabel('Contact name', { exact: true })
     const address = contact.getByLabel('Contact address', { exact: true })
     await expect(address).toHaveAttribute('spellcheck', 'false')
+    // A field that was not edited stays neutral when it is left.
+    await expect(who).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(address).toBeFocused()
+    await expect(who).not.toHaveAttribute('aria-invalid', 'true')
+    // An edited field left empty shows its error, which is announced a moment later.
+    await who.fill('A')
+    await who.fill('')
+    await page.keyboard.press('Tab')
+    await expect(who).toHaveAttribute('aria-invalid', 'true')
+    await expect(who).toHaveAccessibleDescription('Error: Enter a name.')
+    await expect(address).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(spoken(contact)).toHaveText('Contact name: Error: Enter a name.')
+    // Typing clears the error and the announcement.
+    await who.fill('Alice')
+    await expect(who).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(spoken(contact)).toHaveText('')
+    await contact.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(address).toHaveAccessibleDescription('Error: Enter an address.')
+    await expect(address).toBeFocused()
+    expect(await calls(page, 'addContact')).toBe(0)
+
     await address.fill('not-an-address')
     await address.press('Enter')
     await expect(contact.getByRole('alert')).toHaveText('That address is not valid.')
@@ -39,6 +85,33 @@ test('Enter submits a dialog form, and does nothing while the form is incomplete
   } finally { await app.close() }
 })
 
+test('a click on a dialog button is not lost when leaving a field shows its error', async () => {
+  const { app, page } = await launchWalletUi('accounts=1')
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const open = page.getByRole('button', { name: 'Add contact', exact: true })
+    const contact = page.getByRole('dialog', { name: 'Add contact', exact: true })
+    const who = contact.getByLabel('Contact name', { exact: true })
+    // The new error line makes the dialog taller, so the click lands near the button's edge.
+    const edge = { position: { x: 12, y: 2 } }
+
+    await open.click()
+    await who.fill('A')
+    await who.fill('')
+    await contact.getByRole('button', { name: 'Cancel', exact: true }).click(edge)
+    await expect(contact).toHaveCount(0)
+
+    await open.click()
+    await who.fill('A')
+    await who.fill('')
+    await contact.getByRole('button', { name: 'Save', exact: true }).click(edge)
+    await expect(who).toHaveAccessibleDescription('Error: Enter a name.')
+    await expect(contact.getByLabel('Contact address', { exact: true })).toHaveAccessibleDescription('Error: Enter an address.')
+    await expect(who).toBeFocused()
+    expect(await calls(page, 'addContact')).toBe(0)
+  } finally { await app.close() }
+})
+
 test('a failed attempt says why and puts the cursor in the field to fix', async () => {
   const { app, page } = await launchWalletUi('accounts=1')
   try {
@@ -46,11 +119,19 @@ test('a failed attempt says why and puts the cursor in the field to fix', async 
     await page.getByRole('button', { name: 'Add public node', exact: true }).click()
     const node = page.getByRole('dialog', { name: 'Add a public node', exact: true })
     const url = node.getByLabel('Public node URL', { exact: true })
+    const add = node.getByRole('button', { name: 'Check & add', exact: true })
     await expect(url).toBeFocused()
     await expect(node.getByRole('alert')).toHaveCount(0)
+    // An empty address is caught in the dialog; the optional name is not asked for.
+    await add.click()
+    await expect(url).toHaveAccessibleDescription('Error: Enter a node URL.')
+    await expect(url).toBeFocused()
+    await expect(node.getByLabel('Name (optional)', { exact: true })).not.toHaveAttribute('aria-invalid', 'true')
+    expect(await calls(page, 'addCustomNode')).toBe(0)
     await url.fill('https://unreachable.example')
+    await expect(url).not.toHaveAttribute('aria-invalid', 'true')
     // The click moves focus to the button, so the dialog has to bring it back.
-    await node.getByRole('button', { name: 'Check & add', exact: true }).click()
+    await add.click()
     await expect(node.getByRole('alert')).toHaveText('Could not reach that node.')
     await expect(url).toHaveAttribute('aria-invalid', 'true')
     await expect(url).toBeFocused()
@@ -68,10 +149,30 @@ test('a failed attempt says why and puts the cursor in the field to fix', async 
     const current = form.getByLabel('Current password', { exact: true })
     const next = form.getByLabel('New password', { exact: true })
     const confirm = form.getByLabel('Confirm new password', { exact: true })
+    const update = form.getByRole('button', { name: 'Update password', exact: true })
     // The length rule is on screen before anything is typed, and read with the field.
     await expect(next).toHaveAccessibleDescription('At least 8 characters.')
+    await expect(update).toBeEnabled()
+    await update.click()
+    await expect(current).toHaveAccessibleDescription('Error: Enter your current password.')
+    await expect(next).toHaveAccessibleDescription('At least 8 characters. Error: Enter a new password.')
+    await expect(confirm).toHaveAccessibleDescription('Error: Enter the new password again.')
+    await expect(current).toBeFocused()
+    expect(await calls(page, 'changePassword')).toBe(0)
     await current.fill('wrong')
+    await expect(current).not.toHaveAttribute('aria-invalid', 'true')
+    // While a field is being typed in it stays neutral; its error comes when it is left.
+    await next.fill('short')
+    await expect(next).not.toHaveAttribute('aria-invalid', 'true')
+    await confirm.fill('different')
+    await expect(next).toHaveAccessibleDescription('At least 8 characters. Error: Use at least 8 characters.')
+    await expect(spoken(form)).toHaveText('New password: Error: Use at least 8 characters.')
+    await expect(confirm).not.toHaveAttribute('aria-invalid', 'true')
+    await page.keyboard.press('Shift+Tab')
+    await expect(confirm).toHaveAccessibleDescription("Error: Passwords don't match.")
+    await expect(spoken(form)).toHaveText("Confirm new password: Error: Passwords don't match.")
     await next.fill('new-test-password')
+    await expect(next).not.toHaveAttribute('aria-invalid', 'true')
     await confirm.fill('new-test-password')
     await confirm.press('Enter')
     await expect(form.getByRole('alert')).toHaveText('Incorrect password — try again.')
@@ -101,5 +202,37 @@ test('a rename that fails is reported in the dialog', async () => {
     await expect(name).toHaveValue('Cold key')
     await expect(name).not.toHaveAttribute('aria-invalid', 'true')
     await expect(save).toBeFocused()
+  } finally { await app.close() }
+})
+
+test('Touch ID setup asks for the wallet password before it calls the system', async () => {
+  const { app, page } = await launchWalletUi('accounts=1&touch-id=1')
+  try {
+    const enables = () => page.evaluate(() => (window as unknown as { touchIdTest: { calls: string[] } }).touchIdTest.calls.length)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('button', { name: 'Set up Touch ID', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Unlock with Touch ID', exact: true })
+    const password = dialog.getByLabel('Wallet password', { exact: true })
+    const enable = dialog.getByRole('button', { name: 'Enable Touch ID', exact: true })
+    await expect(password).toBeFocused()
+    await expect(enable).toBeEnabled()
+    await enable.click()
+    await expect(password).toHaveAccessibleDescription('Error: Enter your wallet password.')
+    await expect(password).toBeFocused()
+    expect(await enables()).toBe(0)
+    await password.fill('wrong')
+    await expect(password).not.toHaveAttribute('aria-invalid', 'true')
+    await password.press('Enter')
+    await expect(dialog.getByRole('alert')).toHaveText('Incorrect password.')
+    await expect(password).toHaveAttribute('aria-invalid', 'true')
+    await expect(password).toBeFocused()
+    // The rejected password is cleared, and an empty field is not blamed until the next attempt.
+    await expect(password).toHaveValue('')
+    await expect(dialog.getByText('Enter your wallet password.')).toHaveCount(0)
+    await password.fill('right')
+    await password.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Turn off Touch ID', exact: true })).toBeVisible()
+    expect(await enables()).toBe(2)
   } finally { await app.close() }
 })

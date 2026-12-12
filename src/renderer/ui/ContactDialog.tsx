@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { Button } from './Button'
 import { TextField } from './fields'
 import { TrashIcon } from './icons'
@@ -36,6 +37,11 @@ export function ContactDialog({
   const [error, setError] = useState<string | null>(null)
   const [rejected, setRejected] = useState(false)
   const [busy, setBusy] = useState(false)
+  const check = useFieldErrors({
+    name: name.trim() === '' ? 'Enter a name.' : null,
+    address: address.trim() === '' ? 'Enter an address.' : null,
+  })
+  const { reset } = check
 
   useEffect(() => {
     if (open) {
@@ -44,11 +50,12 @@ export function ContactDialog({
       setError(null)
       setRejected(false)
       setBusy(false)
+      reset()
     }
-  }, [open, initialName, initialAddress])
+  }, [open, initialName, initialAddress, reset])
 
   async function save(): Promise<void> {
-    if (busy || name.trim().length === 0 || address.trim().length === 0) return
+    if (busy || !check.submit()) return
     setError(null)
     setRejected(false)
     setBusy(true)
@@ -81,21 +88,14 @@ export function ContactDialog({
   const footer = (
     <>
       {onDelete !== undefined && (
-        <button
-          type="button"
-          aria-label="Delete contact"
-          title="Delete"
-          disabled={busy}
-          onClick={() => void remove()}
-          style={{ flex: 'none', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-s)', background: 'transparent', borderRadius: 10, color: 'var(--danger)', cursor: 'pointer' }}
-        >
+        <button type="button" className="modal-icon-action" aria-label="Delete contact" title="Delete" disabled={busy} onClick={() => void remove()}>
           <TrashIcon size={16} />
         </button>
       )}
-      <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={onClose}>
+      <Button variant="secondary" className="modal-action" disabled={busy} onClick={onClose}>
         Cancel
       </Button>
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || name.trim().length === 0 || address.trim().length === 0}>
+      <Button type="submit" className="modal-action" disabled={busy}>
         {busy ? 'Saving…' : submitLabel}
       </Button>
     </>
@@ -104,10 +104,11 @@ export function ContactDialog({
   return (
     <Modal open={open} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title={title} width={420} footer={footer}>
       <div className="form-fields">
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alice" aria-label="Contact name" />
+        <TextField label="Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alice" aria-label="Contact name" {...check.field('name')} />
         <TextField
           label="Address"
           mono
+          required
           value={address}
           onChange={(e) => {
             setAddress(e.target.value)
@@ -116,6 +117,7 @@ export function ContactDialog({
           placeholder={addressPlaceholder}
           aria-label="Contact address"
           state={rejected ? 'error' : 'default'}
+          {...check.field('address')}
         />
       </div>
     </Modal>

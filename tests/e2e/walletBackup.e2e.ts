@@ -78,6 +78,36 @@ for (const passphrase of ['  Café e\u0301 密碼  ', '   ']) {
   })
 }
 
+test('a missing backup password is reported in its field, and a wrong one returns focus there', async () => {
+  const { app, page } = await launch()
+  try {
+    await page.getByRole('button', { name: 'Reveal', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const password = dialog.getByLabel('Wallet password', { exact: true })
+    const show = dialog.getByRole('button', { name: 'Show recovery phrase', exact: true })
+    await expect(password).toBeFocused()
+    await focusApp(page)
+    await expect(show).toBeEnabled()
+    await show.click()
+    await expect(password).toHaveAccessibleDescription('Error: Enter your wallet password.')
+    await expect(password).toBeFocused()
+    await expect(page.getByTestId('seed-word')).toHaveCount(0)
+    await password.fill('not-the-password')
+    await expect(password).not.toHaveAttribute('aria-invalid', 'true')
+    await focusApp(page)
+    await show.click()
+    await expect(dialog.getByRole('alert')).toHaveText('Incorrect password — try again.')
+    await expect(password).toHaveValue('')
+    await expect(password).toHaveAttribute('aria-invalid', 'true')
+    await expect(password).toBeFocused()
+    await expect(dialog.getByText('Enter your wallet password.')).toHaveCount(0)
+    await password.fill(PASSWORD)
+    await focusApp(page)
+    await password.press('Enter')
+    await wordsEqual(page, PRIMARY)
+  } finally { await app.close() }
+})
+
 for (const algo of ['ecdsa', 'schnorr', 'falcon512'] as const) {
   test(`${algo} backup shows only its complete WIF and clears it on blur`, async () => {
     const { app, page } = await launch()

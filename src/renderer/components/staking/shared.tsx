@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import type { StakingAlgo, StakingOperationState, StakingOwnerAlgo, StakingPreview } from '../../../shared/staking'
 import type { OperationStatus } from '../../lib/stakingView'
-import { Pill, type PillTone } from '../../ui'
+import { ErrorMessage, Pill, type PillTone } from '../../ui'
 
 /** Display helpers the Staking page hands to its parts. */
 export interface StakingFormat {
@@ -62,28 +62,28 @@ export function dateTime(ms: number, now = Date.now()): string {
 
 /** Send-style amount input: large number, ticker and Max inside the field. The
  * help text and the error share one slot so the actions below never move. */
-export function AmountField({ id, label, ariaLabel, asset, value, max, help, error, shown, inputRef, onChange, onBlur, onMax }: {
+export function AmountField({ id, label, ariaLabel, asset, value, max, help, error, shown, inputRef, onChange, onInput, onBlur, onMax }: {
   id: string; label: string; ariaLabel: string; asset: string; value: string; max: boolean; help: string
   /** The message for the current value, kept in the slot even while hidden. */
   error: string | null
   /** Whether the error is shown now (after blur or a review request). */
   shown: boolean
   inputRef: Ref<HTMLInputElement>
-  onChange: (value: string) => void; onBlur: () => void; onMax: () => void
+  onChange: (value: string) => void; onInput: () => void; onBlur: () => void; onMax: () => void
 }) {
   const hintId = `${id}-hint`
   return <div>
     <label className="field-label staking-amount-label" htmlFor={id}>{label}</label>
     <div className={`field-wrap staking-amount-field${shown ? ' field-wrap--error' : ''}`}>
-      <input ref={inputRef} id={id} inputMode="decimal" autoComplete="off" placeholder="0.00" value={value}
+      <input ref={inputRef} id={id} required inputMode="decimal" autoComplete="off" placeholder="0.00" value={value}
         aria-label={ariaLabel} aria-invalid={shown || undefined} aria-describedby={hintId}
-        onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
+        onChange={(event) => onChange(event.target.value)} onInput={onInput} onBlur={onBlur} />
       <span className="staking-amount-asset">{asset}</span>
       <button type="button" className="staking-amount-max" aria-pressed={max} onClick={onMax}>Max</button>
     </div>
-    <div id={hintId} className={`field-hint staking-amount-hint${shown ? ' field-hint--error' : ''}`}>
-      <span style={{ visibility: shown ? 'hidden' : 'visible' }}>{help}</span>
-      <span role={shown ? 'alert' : undefined} style={{ visibility: shown ? 'visible' : 'hidden' }}>{error}</span>
+    <div id={hintId} className="field-hint staking-amount-hint">
+      <span className={shown ? 'staking-amount-off' : undefined}>{help}</span>
+      <span className={shown ? 'field-error' : 'field-error staking-amount-off'}>{error !== null && <ErrorMessage text={error} />}</span>
     </div>
   </div>
 }

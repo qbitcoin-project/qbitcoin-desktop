@@ -6,6 +6,7 @@ import { RecoveryPhrase } from '../components/RecoveryPhrase'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import type { SensitiveTicket } from '../lib/sensitiveSession'
 import { useOperation } from '../lib/useOperation'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { passwordError } from '../lib/passwordError'
 import { brand } from '../brand'
 import { AddWalletDialog } from '../components/AddWalletDialog'
@@ -210,16 +211,18 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const check = useFieldErrors({ url: url.trim() === '' ? 'Enter a node URL.' : null })
 
   const close = (): void => {
     setUrl('')
     setName('')
     setError(null)
+    check.reset()
     onClose()
   }
 
   const submit = async (): Promise<void> => {
-    if (busy || url.trim() === '') return
+    if (busy || !check.submit()) return
     setBusy(true)
     setError(null)
     try {
@@ -246,15 +249,15 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
           <Button variant="secondary" disabled={busy} onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy || url.trim() === ''}>
+          <Button type="submit" disabled={busy}>
             {busy ? 'Checking…' : 'Check & add'}
           </Button>
         </>
       }
     >
       <div className="form-fields">
-        <TextField label="Node URL" mono value={url} onChange={(e) => { setUrl(e.target.value); setError(null) }} placeholder="https://node.example.org" aria-label="Public node URL"
-          state={error !== null ? 'error' : 'default'} />
+        <TextField label="Node URL" mono required value={url} onChange={(e) => { setUrl(e.target.value); setError(null) }} placeholder="https://node.example.org" aria-label="Public node URL"
+          state={error !== null ? 'error' : 'default'} {...check.field('url')} />
         <TextField label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} placeholder="Community node" />
       </div>
     </Modal>
@@ -437,6 +440,9 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [rejected, setRejected] = useState(false)
+  const check = useFieldErrors({ url: url.trim() === '' ? 'Enter a node URL.' : null })
+  const { reset } = check
   const hasOwn = settings?.ownUrl !== undefined
   const hasAuth = settings?.hasAuth === true
 
@@ -446,19 +452,23 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
     setUser(settings?.authUser ?? '')
     setPassword('')
     setError(null)
+    setRejected(false)
     setBusy(false)
-  }, [open, settings])
+    reset()
+  }, [open, settings, reset])
 
   async function save(): Promise<void> {
-    if (busy || url.trim() === '') return
+    if (busy || !check.submit()) return
     setBusy(true)
     setError(null)
+    setRejected(false)
     try {
       // Blank password keeps any saved credential (it's never shown here); a value replaces it.
       onChanged(await wallet.setOwnNode(url.trim(), user.trim() === '' ? undefined : user.trim(), password === '' ? undefined : password))
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not reach that node.')
+      setRejected(true)
     } finally {
       setBusy(false)
     }
@@ -468,6 +478,7 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
     if (busy) return
     setBusy(true)
     setError(null)
+    setRejected(false)
     try {
       onChanged(await wallet.clearOwnNode())
       onClose()
@@ -481,15 +492,15 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
   const footer = (
     <>
       {hasOwn ? (
-        <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={() => void remove()}>
+        <Button variant="secondary" className="modal-action" disabled={busy} onClick={() => void remove()}>
           Remove
         </Button>
       ) : (
-        <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={onClose}>
+        <Button variant="secondary" className="modal-action" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
       )}
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || url.trim() === ''}>
+      <Button type="submit" className="modal-action" disabled={busy}>
         {busy ? 'Connecting…' : 'Save'}
       </Button>
     </>
@@ -499,7 +510,8 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
     <Modal open={open} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title="Your own node" subtitle={`Point the wallet at your own Esplora REST node (e.g. a local ${brand.assetName} node)`} width={460} footer={footer}>
       <div className="form-fields">
         <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-500)', lineHeight: 1.5 }}>The node is checked before switching. Your node fully replaces the public one — no fallback. Enable the REST API on your node (port {brand.nodeRestPort}).</p>
-        <TextField label="Node URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`http://127.0.0.1:${String(brand.nodeRestPort)}`} mono />
+        <TextField label="Node URL" required value={url} onChange={(e) => { setUrl(e.target.value); setError(null); setRejected(false) }} placeholder={`http://127.0.0.1:${String(brand.nodeRestPort)}`} mono
+          state={rejected ? 'error' : 'default'} {...check.field('url')} />
         <div style={{ height: 1, background: 'var(--border)', margin: '2px 0' }} />
         <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-500)', lineHeight: 1.5 }}>Optional — only if your node sits behind HTTP Basic auth (e.g. a reverse proxy). The password is stored encrypted.</p>
         <TextField label="Username" value={user} onChange={(e) => setUser(e.target.value)} placeholder="Optional" aria-label="Node username" autoComplete="off" />
@@ -571,14 +583,14 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const field = useRef<HTMLInputElement>(null)
+  const check = useFieldErrors({ password: pw === '' ? 'Enter your wallet password.' : null })
   const access = useSensitiveSession('reveal', true, () => {
-    setPw(''); setBackup(null); setError(null); setBusy(false); pending.current = false
+    setPw(''); setBackup(null); setError(null); setBusy(false); pending.current = false; check.reset()
   })
   const isKey = active.kind === 'key'
   const close = (): void => { access.controller.stop('closed'); onClose() }
   async function reveal(): Promise<void> {
-    if (pending.current || !pw) return
+    if (pending.current || !check.submit()) return
     pending.current = true
     setBusy(true)
     setError(null)
@@ -596,7 +608,6 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
       if (!access.controller.current(ticket)) return
       setError(error instanceof Error && error.name === 'Error' ? 'Could not read this wallet’s backup. Try again.' : passwordError(error))
       setPw('')
-      field.current?.focus()
     } finally {
       if (ticket === null || access.controller.current(ticket)) { pending.current = false; setBusy(false) }
     }
@@ -604,14 +615,14 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
   const shown = access.active && backup !== null
   const footer = shown ? <Button fullWidth onClick={close}>Done</Button> : (
     <>
-      <Button variant="secondary" style={{ flex: 1 }} onClick={close}>Cancel</Button>
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || !pw || access.capture === 'loading'}>
+      <Button variant="secondary" className="modal-action" onClick={close}>Cancel</Button>
+      <Button type="submit" className="modal-action" disabled={busy || access.capture === 'loading'}>
         {busy ? 'Checking…' : isKey ? 'Show private key' : 'Show recovery phrase'}
       </Button>
     </>
   )
   return (
-    <Modal open onClose={close} onSubmit={shown ? undefined : () => void reveal()} error={shown ? null : error}
+    <Modal open busy={busy} cancelable onClose={close} onSubmit={shown ? undefined : () => void reveal()} error={shown ? null : error}
       title={isKey ? 'Reveal private key' : 'Reveal recovery phrase'} subtitle={active.label} width={500} footer={footer}>
       {shown ? (
         <>
@@ -632,8 +643,8 @@ function RevealBackupDialog({ active, onClose }: { active: WalletInfo; onClose: 
       ) : (
         <div className="form-fields">
           <PrivacyNote access={access} />
-          <PasswordField ref={field} label="Wallet password" value={pw} onChange={(event) => { setPw(event.target.value); setError(null) }} autoComplete="current-password"
-            state={error ? 'error' : 'default'} />
+          <PasswordField label="Wallet password" required value={pw} onChange={(event) => { setPw(event.target.value); setError(null) }} autoComplete="current-password"
+            state={error ? 'error' : 'default'} {...check.field('password')} />
         </div>
       )}
     </Modal>
@@ -655,17 +666,18 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [confirmLeft, setConfirmLeft] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const operation = useOperation()
   const { busy } = operation
   const close = (): void => { if (!operation.pending.current) { setCurrent(''); setNext(''); setConfirm(''); onClose() } }
-  const valid = current.length > 0 && next.length >= 8 && next === confirm
-  // Shown once the user leaves the confirmation field, not on every keystroke.
-  const mismatch = confirmLeft && confirm.length > 0 && next !== confirm
+  const check = useFieldErrors({
+    current: current === '' ? 'Enter your current password.' : null,
+    next: next === '' ? 'Enter a new password.' : next.length < 8 ? 'Use at least 8 characters.' : null,
+    confirm: confirm === '' ? 'Enter the new password again.' : next !== confirm ? "Passwords don't match." : null,
+  })
 
   async function submit(): Promise<void> {
-    if (!valid || !operation.start()) return
+    if (operation.pending.current || !check.submit() || !operation.start()) return
     setError(null)
     try {
       await wallet.changePassword(current, next)
@@ -682,10 +694,10 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
 
   const footer = (
     <>
-      <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={close}>
+      <Button variant="secondary" className="modal-action" disabled={busy} onClick={close}>
         Cancel
       </Button>
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || !valid}>
+      <Button type="submit" className="modal-action" disabled={busy}>
         {busy ? 'Saving…' : 'Update password'}
       </Button>
     </>
@@ -694,14 +706,14 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal open busy={busy} onClose={close} onSubmit={() => void submit()} error={error} title="Change password" width={420} footer={footer}>
       <div className="form-fields">
-        <PasswordField label="Current password" value={current} onChange={(e) => { setCurrent(e.target.value); setError(null) }} placeholder="Current password"
-          state={error !== null ? 'error' : 'default'} />
+        <PasswordField label="Current password" required value={current} onChange={(e) => { setCurrent(e.target.value); setError(null) }} placeholder="Current password"
+          state={error !== null ? 'error' : 'default'} {...check.field('current')} />
         <div>
-          <PasswordField autoComplete="new-password" label="New password" value={next} onChange={(e) => setNext(e.target.value)} hint="At least 8 characters." />
+          <PasswordField autoComplete="new-password" label="New password" required value={next} onChange={(e) => setNext(e.target.value)} hint="At least 8 characters." {...check.field('next')} />
           {next.length > 0 && <PasswordStrength password={next} />}
         </div>
-        <PasswordField autoComplete="new-password" label="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} onBlur={() => setConfirmLeft(true)} placeholder="Re-enter new password"
-          state={mismatch ? 'error' : 'default'} hint={mismatch ? "Passwords don't match yet." : undefined} />
+        <PasswordField autoComplete="new-password" label="Confirm new password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Re-enter new password"
+          {...check.field('confirm')} />
       </div>
     </Modal>
   )
@@ -813,15 +825,18 @@ function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onC
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const check = useFieldErrors({ name: name.trim() === '' ? 'Enter a name.' : null })
+  const { reset } = check
 
   useEffect(() => {
     if (target === null) return
     setName(target.label)
     setError(null)
-  }, [target])
+    reset()
+  }, [target, reset])
 
   async function save(): Promise<void> {
-    if (busy || target === null || name.trim() === '') return
+    if (busy || target === null || !check.submit()) return
     setBusy(true)
     setError(null)
     try {
@@ -836,10 +851,10 @@ function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onC
 
   const footer = (
     <>
-      <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={onClose}>
+      <Button variant="secondary" className="modal-action" disabled={busy} onClick={onClose}>
         Cancel
       </Button>
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || name.trim() === ''}>
+      <Button type="submit" className="modal-action" disabled={busy}>
         {busy ? 'Saving…' : 'Save'}
       </Button>
     </>
@@ -848,7 +863,7 @@ function RenameWalletModal({ target, onClose }: { target: WalletInfo | null; onC
   return (
     <Modal open={target !== null} busy={busy} onClose={onClose} onSubmit={() => void save()} error={error} title="Rename wallet" width={400} footer={footer}>
       <div className="form-fields">
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Wallet name" />
+        <TextField label="Name" required value={name} onChange={(e) => setName(e.target.value)} aria-label="Wallet name" {...check.field('name')} />
       </div>
     </Modal>
   )

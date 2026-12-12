@@ -22,7 +22,7 @@ test('a dialog takes focus, keeps the keyboard inside and returns focus when dis
     const close = form.getByRole('button', { name: 'Close', exact: true })
     await close.focus()
     await page.keyboard.press('Shift+Tab')
-    await expect(form.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await expect(form.getByRole('button', { name: 'Update password', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(close).toBeFocused()
     // A form keeps what was typed when the click lands outside it.

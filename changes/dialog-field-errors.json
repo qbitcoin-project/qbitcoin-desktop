@@ -1,0 +1,7 @@
+{
+  "id": "dialog-field-errors",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Dialogs in Settings and Staking keep their main button active and show an error under each field that needs fixing."
+}

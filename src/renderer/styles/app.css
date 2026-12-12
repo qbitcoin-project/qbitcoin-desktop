@@ -563,6 +563,18 @@ textarea.field {
 .field-hint--success {
   color: var(--success);
 }
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--danger);
+}
+.field-error > svg {
+  flex: none;
+  margin-top: 2px;
+}
 .field-wrap {
   display: flex;
   align-items: center;
@@ -996,6 +1008,22 @@ textarea.field {
   display: flex;
   gap: 10px;
   padding: 18px 20px;
+}
+.modal-foot .modal-action {
+  flex: 1;
+}
+.modal-icon-action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-s);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
 }
 
 /* Bundled release history. Native modal focus, Escape and backdrop dismissal. */

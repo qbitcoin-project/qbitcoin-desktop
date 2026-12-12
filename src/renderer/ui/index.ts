@@ -2,12 +2,13 @@
 export { Button, repeatedClick, type ButtonSize, type ButtonVariant } from './Button'
 export { ContactDialog } from './ContactDialog'
 export { Modal } from './Modal'
+export { LiveRegion } from './LiveRegion'
 export { Alert, type AlertVariant } from './Alert'
 export { CopyValue } from './CopyValue'
 export { Pill, type PillTone } from './Pill'
 export { Segmented, SegmentedButtons, SegmentedPanel, SegmentedTabs, type SegmentedOption } from './Segmented'
 export { Switch } from './Switch'
-export { Checkbox, LabelInput, PasswordField, TextArea, TextField, submitOnEnter, type FieldState } from './fields'
+export { Checkbox, ErrorMessage, LabelInput, PasswordField, TextArea, TextField, submitOnEnter, type FieldState } from './fields'
 export {
   ActivityIcon,
   AlertIcon,

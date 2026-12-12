@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { FieldErrorContext } from './fields'
 import { CloseIcon } from './icons'
+import { LiveRegion } from './LiveRegion'
 
 interface ModalProps {
   onClose: () => void
@@ -135,6 +136,7 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
       {onSubmit !== undefined ? (
         <form
           className="modal-form"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
             if (!busy) onSubmit()
@@ -143,6 +145,7 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
           {content}
         </form>
       ) : content}
+      <LiveRegion />
     </dialog>
   )
 }

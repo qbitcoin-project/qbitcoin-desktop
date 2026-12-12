@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TouchIdStatus } from '../../shared/walletTouchId'
 import { Button, Logo, Modal, PasswordField, Screen, Subtitle, Title } from '../ui'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { useOperation } from '../lib/useOperation'
 
 const change = 'wallet-touch-id-changed'
@@ -70,6 +71,7 @@ export function TouchIdSettings() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const operation = useOperation()
+  const check = useFieldErrors({ password: password === '' ? 'Enter your wallet password.' : null })
   const pending = operation.pending
   useEffect(() => () => { if (pending.current) void window.walletTouchId?.cancel().catch(() => {}) }, [pending])
   useEffect(() => {
@@ -102,7 +104,7 @@ export function TouchIdSettings() {
     } finally { operation.finish(); refreshTouchId() }
   }
   function close(): void {
-    if (!operation.pending.current) { setPassword(''); setError(''); setDialog(null) }
+    if (!operation.pending.current) { setPassword(''); setError(''); setDialog(null); check.reset() }
   }
   return <>
     <div style={{ padding: '12px 18px' }}>
@@ -116,17 +118,17 @@ export function TouchIdSettings() {
       {!dialog && error && <p role="alert">{error}</p>}
     </div>
     <Modal open={dialog !== null} title={dialog === 'disable' ? 'Turn off Touch ID' : dialog === 'repair' ? 'Set up Touch ID again' : 'Unlock with Touch ID'} busy={operation.busy} onClose={close} width={420}
-      onSubmit={() => { if (dialog && password) void act(dialog) }} error={error}
+      onSubmit={() => { if (dialog && check.submit()) void act(dialog) }} error={error}
       footer={<>
         <Button variant="secondary" disabled={operation.busy} onClick={close}>Cancel</Button>
-        <Button type="submit" disabled={operation.busy || !password}>
+        <Button type="submit" disabled={operation.busy}>
           {operation.busy ? 'Please wait…' : dialog === 'disable' ? 'Turn off Touch ID' : 'Enable Touch ID'}
         </Button>
       </>}>
       <p>{dialog === 'disable' ? 'Touch ID is unavailable. Enter your wallet password to turn it off.' :
         'Any fingerprint currently enrolled in your Mac account can unlock this wallet. Confirm your wallet password to enable Touch ID.'}</p>
-      <PasswordField autoComplete="current-password" label="Wallet password" value={password} disabled={operation.busy}
-        onChange={e => { setPassword(e.target.value); setError('') }} state={error ? 'error' : 'default'} />
+      <PasswordField autoComplete="current-password" label="Wallet password" required value={password} disabled={operation.busy}
+        onChange={e => { setPassword(e.target.value); setError('') }} state={error ? 'error' : 'default'} {...check.field('password')} />
     </Modal>
   </>
 }
