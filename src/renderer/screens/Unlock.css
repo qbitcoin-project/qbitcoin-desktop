@@ -1,0 +1,6 @@
+.unlock-form { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.unlock-password { width: 100%; margin-top: 22px; text-align: left; }
+.unlock-password .field { text-align: center; }
+.btn.unlock-action { margin-top: 18px; }
+.unlock-link { margin-top: 16px; background: transparent; border: none; cursor: pointer; font-family: inherit; font-size: 13px; color: var(--ink-500); }
+.unlock-restore { width: 100%; margin-top: 20px; display: flex; flex-direction: column; gap: 12px; text-align: left; }

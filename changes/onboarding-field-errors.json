@@ -1,0 +1,7 @@
+{
+  "id": "onboarding-field-errors",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Wallet setup, unlock and restore keep their main button active, show an error under each field that needs fixing and submit with Enter."
+}

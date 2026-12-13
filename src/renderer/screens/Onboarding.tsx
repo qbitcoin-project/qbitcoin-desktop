@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { brand } from '../brand'
 import { hasTouchIdEntry } from '../components/WalletTouchId'
 import { RecoveryPhrase } from '../components/RecoveryPhrase'
 import { SensitiveContent, secretInputProps } from '../components/SensitiveContent'
-import { pickThree } from '../lib/phraseQuiz'
+import { newPasswordErrors } from '../lib/newPassword'
+import { pickThree, wordError, wordMatches } from '../lib/phraseQuiz'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useOperation } from '../lib/useOperation'
 import { wallet } from '../lib/wallet'
-import { AtomIcon, Button, CheckIcon, ChevLeftIcon, CopyIcon, EyeIcon, Logo, PasswordField, PasswordStrength, Screen, ShieldIcon, Subtitle, Switch, TextArea, TextField, Title } from '../ui'
+import { AtomIcon, Button, CheckIcon, ChevLeftIcon, Checkbox, CopyIcon, EyeIcon, Logo, PasswordField, PasswordStrength, Screen, ShieldIcon, Subtitle, TextArea, TextField, Title } from '../ui'
+import './Onboarding.css'
 
 // Onboarding is a self-contained step machine. The vault is created in the main
 // process via window.wallet.create() — for a NEW wallet at the moment the user
@@ -16,6 +20,8 @@ import { AtomIcon, Button, CheckIcon, ChevLeftIcon, CopyIcon, EyeIcon, Logo, Pas
 // are never persisted in the renderer.
 type Step = 'welcome' | 'password' | 'seed' | 'confirm' | 'import' | 'done'
 type Mode = 'create' | 'import'
+
+const SLOTS = ['first', 'second', 'third'] as const
 
 export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => void }) {
   const [step, setStep] = useState<Step>('welcome')
@@ -27,25 +33,38 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
   const [ack, setAck] = useState(false)
   const [confirmIdx, setConfirmIdx] = useState<number[]>([])
   const [confirmVals, setConfirmVals] = useState<string[]>(['', '', ''])
-  // Mismatches show once the user has left a field, not on every keystroke.
-  const [confirmLeft, setConfirmLeft] = useState<boolean[]>([false, false, false])
-  const [pwConfirmLeft, setPwConfirmLeft] = useState(false)
   const [importText, setImportText] = useState('')
-  const [importValid, setImportValid] = useState(false)
+  const [checked, setChecked] = useState<{ readonly text: string; readonly valid: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const operation = useOperation()
   const { busy } = operation
   const generating = useRef(false)
   const validation = useRef(0)
+  const words = useMemo(() => (mnemonic ? mnemonic.split(' ') : []), [mnemonic])
+  const importNormalized = importText.trim().replace(/\s+/g, ' ')
+  const importChecked = checked?.text === importNormalized ? checked.valid : null
+  const importValid = importChecked === true
+  const answerError = (slot: number): string | null => {
+    const position = confirmIdx[slot]
+    return position === undefined ? null : wordError(position, confirmVals[slot] ?? '', words[position] ?? '')
+  }
+  const passwords = useFieldErrors(newPasswordErrors(pw, pwConfirm))
+  const savedCheck = useFieldErrors({ saved: ack ? null : 'Confirm that you saved the words.' })
+  const quiz = useFieldErrors({ first: answerError(0), second: answerError(1), third: answerError(2) })
+  const imported = useFieldErrors({
+    phrase: importNormalized === '' ? 'Enter your recovery phrase.' : importChecked === false ? 'That is not a valid 12-word recovery phrase.' : null,
+  })
+  const phraseField = imported.field('phrase')
   // The confirm step shows no secret — the user types three words from their own
   // backup — so it runs without a sensitive session: no timer, no capture shield.
   const access = useSensitiveSession(step === 'import' ? 'seed-input' : 'onboarding', step === 'seed' || step === 'import', () => {
-    setRevealed(false); setAck(false); generating.current = false
+    setRevealed(false); setAck(false); generating.current = false; savedCheck.reset()
     validation.current++
   })
   function clearDraft(): void {
-    setMnemonic(''); setImportText(''); setImportValid(false); setPw(''); setPwConfirm(''); setPwConfirmLeft(false)
-    setConfirmVals(['', '', '']); setConfirmLeft([false, false, false]); setConfirmIdx([]); setRevealed(false); setAck(false)
+    setMnemonic(''); setImportText(''); setChecked(null); setPw(''); setPwConfirm('')
+    setConfirmVals(['', '', '']); setConfirmIdx([]); setRevealed(false); setAck(false)
+    passwords.reset(); savedCheck.reset(); quiz.reset(); imported.reset()
   }
   function cancel(): void {
     if (operation.pending.current) return
@@ -64,11 +83,6 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
       if (access.controller.current(ticket)) setError('Could not prepare the recovery phrase. Try again.')
     } finally { if (access.controller.current(ticket)) generating.current = false }
   }
-
-  const words = useMemo(() => (mnemonic ? mnemonic.split(' ') : []), [mnemonic])
-  const pwOk = pw.length >= 8 && pw === pwConfirm
-  const pwMismatch = pwConfirmLeft && pwConfirm.length > 0 && pw !== pwConfirm
-  const importNormalized = importText.trim().replace(/\s+/g, ' ')
 
   async function seal(phrase: string): Promise<void> {
     if (!operation.start()) return
@@ -89,7 +103,7 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
   }
 
   async function pwContinue(): Promise<void> {
-    if (!pwOk) return
+    if (busy || !passwords.submit()) return
     if (mode === 'create') {
       setRevealed(false)
       setAck(false)
@@ -100,33 +114,58 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
   }
 
   function startConfirm(): void {
-    if (!access.controller.ticket() || !revealed) return
+    if (!access.controller.ticket() || !revealed || !savedCheck.submit()) return
     access.controller.stop('step')
     setConfirmIdx(pickThree(words.length))
     setConfirmVals(['', '', ''])
-    setConfirmLeft([false, false, false])
+    quiz.reset()
     setStep('confirm')
   }
 
-  const confirmOk = confirmIdx.length === 3 && confirmIdx.every((wi, i) => (confirmVals[i] ?? '').trim().toLowerCase() === words[wi])
-
-  function setImport(value: string): void {
-    setImportText(value)
-    if (value.trim().replace(/\s+/g, ' ') === importNormalized) return
-    validation.current++
-    setImportValid(false)
+  function confirmPhrase(): void {
+    if (busy || confirmIdx.length !== SLOTS.length || !quiz.submit()) return
+    void seal(mnemonic)
   }
+
   useEffect(() => {
-    if (step !== 'import' || !access.active) return
+    if (step !== 'import' || !access.active || importNormalized === '') return
     const ticket = access.controller.ticket()
     const request = ++validation.current
     const timer = setTimeout(() => {
       void wallet.validateMnemonic(importNormalized).then((valid) => {
-        if (request === validation.current && access.controller.current(ticket)) setImportValid(valid)
+        if (request === validation.current && access.controller.current(ticket)) setChecked({ text: importNormalized, valid })
       }).catch(() => {})
     }, 200)
     return () => { clearTimeout(timer) }
   }, [step, importNormalized, access.active, access.controller])
+
+  async function importContinue(): Promise<void> {
+    const ticket = access.controller.ticket()
+    if (!ticket || !imported.submit()) return
+    if (!importValid) {
+      if (!operation.start()) return
+      const request = ++validation.current
+      let valid = false
+      try {
+        valid = await wallet.validateMnemonic(importNormalized)
+      } catch { /* reported as an invalid phrase */ } finally {
+        operation.finish()
+      }
+      if (request !== validation.current || !access.controller.current(ticket)) return
+      flushSync(() => setChecked({ text: importNormalized, valid }))
+      if (!valid) {
+        imported.submit()
+        return
+      }
+    }
+    access.controller.stop('step')
+    setStep('password')
+  }
+
+  const submit = (run: () => void | Promise<void>) => (event: FormEvent): void => {
+    event.preventDefault()
+    void run()
+  }
 
   function back(): void {
     if (operation.pending.current) return
@@ -182,23 +221,22 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
         )}
 
         {step === 'password' && (
-          <div style={{ maxWidth: 420, margin: '0 auto' }}>
+          <form className="onboarding-step" noValidate onSubmit={submit(pwContinue)}>
             <Title>Set a password</Title>
             <Subtitle>This password unlocks the app on this device. It isn&apos;t your recovery — your 12-word phrase is what restores the wallet.</Subtitle>
-            <div style={{ marginTop: 22 }}>
-              <PasswordField autoComplete="new-password" label="Password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" aria-label="Password" />
+            <div className="onboarding-field">
+              <PasswordField required autoComplete="new-password" label="Password" value={pw} onChange={(e) => { setPw(e.target.value); setError(null) }} placeholder="At least 8 characters" aria-label="Password" {...passwords.field('password')} />
             </div>
             <PasswordStrength password={pw} />
-            <div style={{ marginTop: 16 }}>
-              <PasswordField autoComplete="new-password" label="Confirm password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} onBlur={() => setPwConfirmLeft(true)} placeholder="Re-enter your password" aria-label="Confirm password"
-                state={pwMismatch ? 'error' : 'default'} hint={pwMismatch ? "Passwords don't match yet." : undefined} />
+            <div className="onboarding-field onboarding-field--next">
+              <PasswordField required autoComplete="new-password" label="Confirm password" value={pwConfirm} onChange={(e) => { setPwConfirm(e.target.value); setError(null) }} placeholder="Re-enter your password" aria-label="Confirm password" {...passwords.field('confirm')} />
             </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-500)', marginTop: 14 }}>We can&apos;t recover this password for you.</div>
-            {error && <div className="field-hint field-hint--error">{error}</div>}
-            <Button fullWidth size="cta" disabled={!pwOk || busy} onClick={() => void pwContinue()} style={{ marginTop: 20 }}>
+            <div className="onboarding-note">We can&apos;t recover this password for you.</div>
+            {error && <div role="alert" className="field-hint field-hint--error">{error}</div>}
+            <Button type="submit" fullWidth size="cta" disabled={busy} className="onboarding-action">
               {mode === 'import' ? (busy ? 'Restoring…' : 'Restore wallet') : 'Continue'}
             </Button>
-          </div>
+          </form>
         )}
 
         {step === 'seed' && (
@@ -215,11 +253,10 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
               {!revealed && error && <Button fullWidth onClick={() => void showPhrase()} style={{ marginTop: 12 }}><EyeIcon size={16} />Try again</Button>}
               {error && <div role="alert" className="field-hint field-hint--error">{error}</div>}
               <p style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--pq)' }}><AtomIcon size={15} /> These words protect both your classical and post-quantum addresses.</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginTop: 18, padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'var(--well)' }}>
-                <Switch checked={ack} onChange={setAck} label="I've saved these words somewhere safe" />
-                <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--ink-900)' }}>I&apos;ve saved these words somewhere safe</span>
+              <div className="onboarding-saved">
+                <Checkbox required label="I've saved these words somewhere safe" checked={ack} onChange={(e) => setAck(e.target.checked)} {...savedCheck.field('saved')} />
               </div>
-              <Button fullWidth size="cta" disabled={!ack || !revealed} onClick={startConfirm} style={{ marginTop: 16 }}>
+              <Button fullWidth size="cta" disabled={!revealed} onClick={startConfirm} className="onboarding-action onboarding-action--near">
                 I&apos;ve written it down
               </Button>
             </SensitiveContent>
@@ -227,73 +264,81 @@ export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => vo
         )}
 
         {step === 'confirm' && (
-          <div style={{ maxWidth: 420, margin: '0 auto' }}>
+          <form className="onboarding-step" noValidate onSubmit={submit(confirmPhrase)}>
             <Title>Confirm your phrase</Title>
             <Subtitle>Just to be sure you saved it — enter these three words from your phrase.</Subtitle>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 22 }}>
+            <div className="onboarding-quiz">
               {confirmIdx.map((wi, i) => {
                 const val = confirmVals[i] ?? ''
-                const matched = val.trim().toLowerCase() === words[wi]
-                const wrong = !matched && val.length > 0 && (confirmLeft[i] ?? false)
+                const matched = wordMatches(val, words[wi] ?? '')
                 return (
                   <TextField
                     {...secretInputProps}
                     key={wi}
                     mono
+                    required
                     label={`Word #${wi + 1}`}
                     value={val}
                     onChange={(e) => setConfirmVals((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-                    onBlur={() => setConfirmLeft((prev) => prev.map((v, j) => (j === i ? true : v)))}
                     placeholder="Type the word"
                     aria-label={`Word ${wi + 1}`}
-                    state={matched ? 'success' : wrong ? 'error' : 'default'}
-                    hint={matched ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CheckIcon size={13} />Matches</span> : wrong ? `That's not word #${wi + 1} of your phrase.` : undefined}
+                    state={matched ? 'success' : 'default'}
+                    hint={matched ? <span className="onboarding-match"><CheckIcon size={13} />Matches</span> : undefined}
+                    {...quiz.field(SLOTS[i]!)}
                   />
                 )
               })}
             </div>
-            <Button fullWidth size="cta" disabled={!confirmOk || busy} onClick={() => void seal(mnemonic)} style={{ marginTop: 20 }}>
+            <Button type="submit" fullWidth size="cta" disabled={busy} className="onboarding-action">
               {busy ? 'Creating…' : 'Confirm'}
             </Button>
             {busy && <p role="status">Creating wallet…</p>}
             {error && <p role="alert" className="field-hint field-hint--error">{error}</p>}
-          </div>
+          </form>
         )}
 
         {step === 'import' && (
-          <div style={{ maxWidth: 460, margin: '0 auto' }}>
+          <div className="onboarding-step onboarding-step--wide">
             <Title>Restore your wallet</Title>
             <Subtitle>Enter the 12-word recovery phrase from your other device, separated by spaces.</Subtitle>
             <SensitiveContent access={access} action="Enter recovery phrase" layout="screen">
-              <div style={{ position: 'relative', marginTop: 20 }}>
-                <TextArea
-                  {...secretInputProps}
-                  label="Recovery phrase"
-                  mono
-                  rows={4}
-                  value={importText}
-                  onChange={(e) => setImport(e.target.value)}
-                  placeholder="word1  word2  word3  …"
-                  aria-label="Recovery phrase"
-                  state={importText.length > 0 && importValid ? 'success' : 'default'}
-                  hint={importText.length === 0 ? 'Enter your 12 words, separated by spaces.' : importValid ? 'Valid recovery phrase' : 'Not a valid 12-word phrase yet.'}
-                  style={{ minHeight: 120, borderRadius: 12 }}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ticket = access.controller.ticket()
-                    void navigator.clipboard.readText().then((text) => { if (access.controller.current(ticket)) setImport(text) }).catch(() => {})
-                  }}
-                  style={{ position: 'absolute', top: 10, right: 10, display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border-s)', background: 'var(--card-el)', color: 'var(--ink-700)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
-                >
-                  <CopyIcon size={14} />
-                  Paste
-                </button>
-              </div>
-              <Button fullWidth size="cta" disabled={!importValid} onClick={() => { access.controller.stop('step'); setStep('password') }} style={{ marginTop: 18 }}>
-                Continue
-              </Button>
+              <form noValidate onSubmit={submit(importContinue)}>
+                <div className="onboarding-phrase">
+                  <TextArea
+                    {...secretInputProps}
+                    required
+                    label="Recovery phrase"
+                    mono
+                    rows={4}
+                    value={importText}
+                    onChange={(e) => setImportText(e.target.value)}
+                    placeholder="word1  word2  word3  …"
+                    aria-label="Recovery phrase"
+                    state={importValid ? 'success' : 'default'}
+                    hint={phraseField.error !== null ? undefined : importValid ? 'Valid recovery phrase' : 'Enter your 12 words, separated by spaces.'}
+                    style={{ minHeight: 120, borderRadius: 12 }}
+                    {...phraseField}
+                  />
+                  <button
+                    type="button"
+                    className="onboarding-paste"
+                    onClick={() => {
+                      const ticket = access.controller.ticket()
+                      void navigator.clipboard.readText().then((text) => {
+                        if (!access.controller.current(ticket)) return
+                        setImportText(text)
+                        imported.clear('phrase')
+                      }).catch(() => {})
+                    }}
+                  >
+                    <CopyIcon size={14} />
+                    Paste
+                  </button>
+                </div>
+                <Button type="submit" fullWidth size="cta" disabled={busy} className="onboarding-action onboarding-action--mid">
+                  Continue
+                </Button>
+              </form>
             </SensitiveContent>
           </div>
         )}

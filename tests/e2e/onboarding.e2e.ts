@@ -26,10 +26,10 @@ test('create a wallet, confirm the phrase, then lock and unlock', async () => {
     // A mismatch shows only after the field is left, and is tied to that field.
     const confirmPassword = page.getByLabel('Confirm password', { exact: true })
     await confirmPassword.fill(`${PASSWORD}-typo`)
-    await expect(page.getByText("Passwords don't match yet.")).toHaveCount(0)
+    await expect(page.getByText("Passwords don't match.")).toHaveCount(0)
     await confirmPassword.blur()
     await expect(confirmPassword).toHaveAttribute('aria-invalid', 'true')
-    await expect(confirmPassword).toHaveAccessibleDescription("Passwords don't match yet.")
+    await expect(confirmPassword).toHaveAccessibleDescription("Error: Passwords don't match.")
     await confirmPassword.fill(PASSWORD)
     await expect(confirmPassword).not.toHaveAttribute('aria-invalid')
     await page.getByRole('button', { name: 'Continue' }).click()
@@ -45,7 +45,7 @@ test('create a wallet, confirm the phrase, then lock and unlock', async () => {
     await expect(page.getByTestId('seed-word')).toHaveCount(12)
     expect(await page.getByTestId('seed-word').allTextContents()).toEqual(words)
 
-    await page.getByRole('switch', { name: "I've saved these words somewhere safe" }).click()
+    await page.getByRole('checkbox', { name: "I've saved these words somewhere safe" }).check()
     await page.getByRole('button', { name: "I've written it down" }).click()
 
     // The quiz shows no secret: no gate, no countdown, and the window stays capturable.
@@ -63,7 +63,7 @@ test('create a wallet, confirm the phrase, then lock and unlock', async () => {
     await expect(first).not.toHaveAttribute('aria-invalid')
     await first.blur()
     await expect(first).toHaveAttribute('aria-invalid', 'true')
-    await expect(first).toHaveAccessibleDescription(/^That's not word #\d+ of your phrase\.$/)
+    await expect(first).toHaveAccessibleDescription(/^Error: That's not word #\d+ of your phrase\.$/)
     for (let i = 0; i < (await fields.count()); i++) {
       const field = fields.nth(i)
       const aria = (await field.getAttribute('aria-label')) ?? ''
@@ -128,6 +128,89 @@ test('fields keep a visible focus indicator, also in forced colors', async () =>
   }
 })
 
+test('creating a wallet names each missing field and keeps its buttons active', async () => {
+  const { app, page } = await launchFresh()
+  try {
+    await page.getByRole('button', { name: 'Create a new wallet' }).click()
+    const password = page.getByLabel('Password', { exact: true })
+    const confirmPassword = page.getByLabel('Confirm password', { exact: true })
+    const next = page.getByRole('button', { name: 'Continue', exact: true })
+    await expect(next).toBeEnabled()
+    await next.click()
+    await expect(password).toBeFocused()
+    await expect(password).toHaveAccessibleDescription('Error: Enter a password.')
+    await expect(confirmPassword).toHaveAccessibleDescription('Error: Enter the password again.')
+    await password.fill('short')
+    await expect(password).not.toHaveAttribute('aria-invalid')
+    await password.press('Enter')
+    await expect(password).toHaveAccessibleDescription('Error: Use at least 8 characters.')
+    await password.fill(PASSWORD)
+    await confirmPassword.fill(PASSWORD)
+    await confirmPassword.press('Enter')
+
+    await acceptPrivacy(page)
+    await expect(page.getByTestId('seed-word')).toHaveCount(12)
+    const words = await page.getByTestId('seed-word').allTextContents()
+    const saved = page.getByRole('checkbox', { name: "I've saved these words somewhere safe" })
+    const written = page.getByRole('button', { name: "I've written it down" })
+    await expect(written).toBeEnabled()
+    await written.click()
+    await expect(saved).toBeFocused()
+    await expect(saved).toHaveAccessibleDescription('Error: Confirm that you saved the words.')
+    await expect(page.getByRole('heading', { name: 'Confirm your phrase' })).toHaveCount(0)
+    await saved.check()
+    await expect(saved).not.toHaveAttribute('aria-invalid')
+    await written.click()
+
+    const fields = page.locator('input[aria-label^="Word "]')
+    await expect(fields).toHaveCount(3)
+    const confirm = page.getByRole('button', { name: 'Confirm', exact: true })
+    await expect(confirm).toBeEnabled()
+    await confirm.click()
+    await expect(fields.first()).toBeFocused()
+    for (let i = 0; i < 3; i++) await expect(fields.nth(i)).toHaveAccessibleDescription(/^Error: Enter word #\d+\.$/)
+    for (let i = 0; i < 3; i++) {
+      const field = fields.nth(i)
+      const n = Number(((await field.getAttribute('aria-label')) ?? '').replace('Word ', ''))
+      await field.fill(i === 2 ? 'zzzz' : words[n - 1])
+    }
+    await fields.nth(2).press('Enter')
+    await expect(fields.nth(2)).toBeFocused()
+    await expect(fields.nth(2)).toHaveAccessibleDescription(/^Error: That's not word #\d+ of your phrase\.$/)
+    const last = Number(((await fields.nth(2).getAttribute('aria-label')) ?? '').replace('Word ', ''))
+    await fields.nth(2).fill(words[last - 1])
+    await fields.nth(2).press('Enter')
+    await expect(page.getByRole('heading', { name: "You're all set" })).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})
+
+test('importing reports an empty or invalid phrase under the field when Continue is pressed', async () => {
+  const { app, page } = await launchFresh()
+  try {
+    await page.getByRole('button', { name: 'I already have a wallet' }).click()
+    await acceptPrivacy(page)
+    const phrase = page.getByLabel('Recovery phrase')
+    const next = page.getByRole('button', { name: 'Continue', exact: true })
+    await expect(next).toBeEnabled()
+    await next.click()
+    await expect(phrase).toBeFocused()
+    await expect(phrase).toHaveAccessibleDescription('Error: Enter your recovery phrase.')
+    await phrase.fill('abandon abandon abandon')
+    await expect(phrase).not.toHaveAttribute('aria-invalid')
+    await next.click()
+    await expect(phrase).toBeFocused()
+    await expect(phrase).toHaveAccessibleDescription('Error: That is not a valid 12-word recovery phrase.')
+    await expect(page.getByRole('heading', { name: 'Set a password' })).toHaveCount(0)
+    await phrase.fill(PHRASE)
+    await next.click()
+    await expect(page.getByRole('heading', { name: 'Set a password' })).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})
+
 test('import an existing recovery phrase', async () => {
   const { app, page } = await launchFresh()
   try {
@@ -165,9 +248,22 @@ test('forgot password — restore from the recovery phrase with a new password',
     // Lock, then recover via the recovery phrase + a NEW password (forgot the old one).
     await page.getByRole('button', { name: 'Lock wallet' }).click()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    // An empty password is named under the field, and Unlock stays active.
+    const unlock = page.getByRole('button', { name: 'Unlock', exact: true })
+    await expect(unlock).toBeEnabled()
+    await unlock.click()
+    await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription('Error: Enter your password.')
     await page.getByRole('button', { name: 'Forgot password? Restore from recovery phrase' }).click()
     await expect(page.getByRole('heading', { name: 'Restore wallet' })).toBeVisible()
     await acceptPrivacy(page)
+    const restore = page.getByRole('button', { name: 'Restore wallet' })
+    await expect(restore).toBeEnabled()
+    await restore.click()
+    await expect(page.getByLabel('Recovery phrase')).toBeFocused()
+    await expect(page.getByLabel('Recovery phrase')).toHaveAccessibleDescription('Error: Enter your recovery phrase.')
+    await expect(page.getByLabel('New password', { exact: true })).toHaveAccessibleDescription('Error: Enter a password.')
+    await expect(page.getByLabel('Confirm password', { exact: true })).toHaveAccessibleDescription('Error: Enter the password again.')
     await page.getByLabel('Recovery phrase').fill(PHRASE)
     const NEW_PASSWORD = 'a-brand-new-password'
     await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD)

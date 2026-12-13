@@ -1,11 +1,19 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { hasTouchIdEntry, refreshTouchId, useTouchIdStatus } from '../components/WalletTouchId'
 import { SensitiveContent, secretInputProps } from '../components/SensitiveContent'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useOperation } from '../lib/useOperation'
+import { newPasswordErrors } from '../lib/newPassword'
 import { passwordError } from '../lib/passwordError'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { wallet } from '../lib/wallet'
 import { Button, Logo, PasswordField, PasswordStrength, Screen, Subtitle, TextArea, TextField, Title } from '../ui'
+import './Unlock.css'
+
+const submitWith = (run: () => Promise<void>) => (event: FormEvent): void => {
+  event.preventDefault()
+  void run()
+}
 
 // The lock screen. Shown when a vault exists but is sealed — on launch, and when the
 // main process auto-locks after inactivity. Unlocking is delegated to main. A "forgot
@@ -45,8 +53,11 @@ function UnlockForm({ onUnlocked, onForgot, restored }: { onUnlocked: (offer?: b
     } finally { op.finish(); refreshTouchId() }
   }
 
+  const fields = useFieldErrors({ password: pw === '' ? 'Enter your password.' : null })
+  const password = fields.field('password')
+
   async function submit(): Promise<void> {
-    if (busy || pw.length === 0) return
+    if (busy || !fields.submit()) return
     setBusy(true)
     setErrorMsg(null)
     try {
@@ -74,36 +85,34 @@ function UnlockForm({ onUnlocked, onForgot, restored }: { onUnlocked: (offer?: b
         <Subtitle>{offer ? 'Use Touch ID to unlock this wallet.' : restored ? 'Wallet restored. Enter your new password to unlock.' : 'Enter your password to unlock.'}</Subtitle>
         {offer ? <div style={{ width: '100%', marginTop: 22 }}>
           <Button fullWidth size="cta" disabled={op.busy} onClick={() => void touch()}>{op.busy ? 'Waiting for Touch ID…' : 'Unlock with Touch ID'}</Button>
-          <button type="button" style={linkButton} onClick={() => {
+          <button type="button" className="unlock-link" onClick={() => {
             if (op.pending.current) void window.walletTouchId?.cancel().catch(() => {})
             setErrorMsg(null); setMethod('password')
           }}>Use password</button>
-        </div> : <>
-        <div style={{ width: '100%', marginTop: 22, textAlign: 'left' }}>
+        </div> : <form className="unlock-form" noValidate onSubmit={submitWith(submit)}>
+        <div className="unlock-password">
           <TextField
             type="password"
+            required
             autoComplete="current-password"
             spellCheck={false}
             value={pw}
             onChange={(e) => { setMethod('password'); setPw(e.target.value) }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) void submit()
-            }}
             autoFocus
             placeholder="Password"
             aria-label="Password"
-            state={errorMsg !== null ? 'error' : 'default'}
-            hint={errorMsg ?? undefined}
-            style={{ textAlign: 'center' }}
+            state={password.error === null && errorMsg !== null ? 'error' : 'default'}
+            hint={password.error === null ? errorMsg ?? undefined : undefined}
+            {...password}
           />
         </div>
-        <Button fullWidth size="cta" disabled={busy || pw.length === 0} onClick={() => void submit()} style={{ marginTop: 18 }}>
+        <Button type="submit" fullWidth size="cta" disabled={busy} className="unlock-action">
           Unlock
         </Button>
-        <button type="button" disabled={busy} onClick={onForgot} style={linkButton}>
+        <button type="button" disabled={busy} onClick={onForgot} className="unlock-link">
           Forgot password? Restore from recovery phrase
         </button>
-        </>}
+        </form>}
       </div>
     </Screen>
   )
@@ -113,7 +122,6 @@ function RestoreForm({ onRestored, onBack }: { onRestored: () => void; onBack: (
   const [phrase, setPhrase] = useState('')
   const [pw, setPw] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [confirmLeft, setConfirmLeft] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const operation = useOperation()
   const { busy } = operation
@@ -122,12 +130,11 @@ function RestoreForm({ onRestored, onBack }: { onRestored: () => void; onBack: (
     if (operation.pending.current) return
     access.controller.stop('closed'); setPhrase(''); setPw(''); setConfirm(''); onBack()
   }
-  const valid = phrase.trim().length > 0 && pw.length >= 8 && pw === confirm
-  // Shown once the user leaves the confirmation field, not on every keystroke.
-  const mismatch = confirmLeft && confirm.length > 0 && pw !== confirm
+  const fields = useFieldErrors({ phrase: phrase.trim() === '' ? 'Enter your recovery phrase.' : null, ...newPasswordErrors(pw, confirm) })
+  const phraseField = fields.field('phrase')
 
   async function submit(): Promise<void> {
-    if (!valid || !access.controller.ticket() || !operation.start()) return
+    if (!access.controller.ticket() || !fields.submit() || !operation.start()) return
     setError(null)
     try {
       await wallet.restoreWallet(phrase, pw)
@@ -150,45 +157,38 @@ function RestoreForm({ onRestored, onBack }: { onRestored: () => void; onBack: (
         </div>
         <Subtitle>Enter your recovery phrase and choose a new password.</Subtitle>
         <SensitiveContent access={access} action="Enter recovery phrase" layout="screen">
-          <div style={{ width: '100%', marginTop: 20, display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
-            <TextArea {...secretInputProps}
-              label="Recovery phrase"
-              mono
-              rows={3}
-              value={phrase}
-              onChange={(e) => setPhrase(e.target.value)}
-              placeholder="word1 word2 … (12 or 24 words)"
-              aria-label="Recovery phrase"
-              state={error !== null ? 'error' : 'default'}
-              hint="Re-creates your wallet on this device. Use the phrase for this wallet."
-            />
-            <div>
-              <PasswordField autoComplete="new-password" label="New password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" aria-label="New password" />
-              {pw.length > 0 && <PasswordStrength password={pw} />}
+          <form noValidate onSubmit={submitWith(submit)}>
+            <div className="unlock-restore">
+              <TextArea {...secretInputProps}
+                required
+                label="Recovery phrase"
+                mono
+                rows={3}
+                value={phrase}
+                onChange={(e) => { setPhrase(e.target.value); setError(null) }}
+                placeholder="word1 word2 … (12 or 24 words)"
+                aria-label="Recovery phrase"
+                state={error !== null ? 'error' : 'default'}
+                hint={phraseField.error !== null ? undefined : 'Re-creates your wallet on this device. Use the phrase for this wallet.'}
+                {...phraseField}
+              />
+              <div>
+                <PasswordField required autoComplete="new-password" label="New password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" aria-label="New password" {...fields.field('password')} />
+                {pw.length > 0 && <PasswordStrength password={pw} />}
+              </div>
+              <PasswordField required autoComplete="new-password" label="Confirm password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Re-enter password" aria-label="Confirm password" {...fields.field('confirm')} />
             </div>
-            <PasswordField autoComplete="new-password" label="Confirm password" value={confirm} onChange={(e) => setConfirm(e.target.value)} onBlur={() => setConfirmLeft(true)} placeholder="Re-enter password" aria-label="Confirm password"
-              state={mismatch ? 'error' : 'default'} hint={mismatch ? "Passwords don't match yet." : undefined} />
-          </div>
-          <Button fullWidth size="cta" disabled={busy || !valid} onClick={() => void submit()} style={{ marginTop: 18 }}>
-            {busy ? 'Restoring…' : 'Restore wallet'}
-          </Button>
+            <Button type="submit" fullWidth size="cta" disabled={busy} className="unlock-action">
+              {busy ? 'Restoring…' : 'Restore wallet'}
+            </Button>
+          </form>
         </SensitiveContent>
         {busy && <p role="status">Restoring wallet…</p>}
         {error !== null && <p role="alert" className="field-hint field-hint--error">{error}</p>}
-        <button type="button" disabled={busy} onClick={back} style={linkButton}>
+        <button type="button" disabled={busy} onClick={back} className="unlock-link">
           Back to unlock
         </button>
       </div>
     </Screen>
   )
-}
-
-const linkButton: CSSProperties = {
-  marginTop: 16,
-  background: 'transparent',
-  border: 'none',
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  fontSize: 13,
-  color: 'var(--ink-500)',
 }
