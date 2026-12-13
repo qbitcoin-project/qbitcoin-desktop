@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { isMature } from '../../shared/maturity'
 import type { DowngradeEpisodeIpcView, DowngradePlanView, UpgradeConvertRequest, UpgradePlanView, UpgradeStatusView } from '../../shared/protocol'
 import { brand } from '../brand'
@@ -7,9 +7,10 @@ import { UpgradeConversionRow } from '../components/UpgradeConversionRow'
 import { formatToken } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { validateAmount } from '../lib/amountValidation'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { assetLabelFor } from '../lib/brandLabels'
 import { useAddressPlaceholder, useBuildNetwork, useCoins } from '../lib/walletData'
-import { Alert, Button, CheckIcon, CopyIcon, CopyValue, Screen, SegmentedPanel, SegmentedTabs, TextField } from '../ui'
+import { Alert, Button, CheckIcon, CopyIcon, CopyValue, ErrorMessage, Screen, SegmentedPanel, SegmentedTabs, TextField } from '../ui'
 import './Convert.css'
 
 // Convert: the source-chain → native upgrade flow.
@@ -64,8 +65,6 @@ export function Convert() {
   // Compose state.
   const [convertAll, setConvertAll] = useState(true)
   const [amount, setAmount] = useState('')
-  // Validation messages show once the user leaves a field, not on every keystroke.
-  const [amountLeft, setAmountLeft] = useState(false)
   const [dest, setDest] = useState('')
   const [stage, setStage] = useState<Stage>('form')
   const [plan, setPlan] = useState<UpgradePlanView | null>(null)
@@ -77,7 +76,6 @@ export function Convert() {
   // Return-BTC state.
   const [returnOpen, setReturnOpen] = useState(false)
   const [returnAddr, setReturnAddr] = useState('')
-  const [returnLeft, setReturnLeft] = useState(false)
   const [returnResult, setReturnResult] = useState<string | null>(null)
 
   // Downgrade (native → source chain) state. The direction toggle renders only
@@ -86,9 +84,7 @@ export function Convert() {
   const [downEnabled, setDownEnabled] = useState(false)
   const [downEpisodes, setDownEpisodes] = useState<readonly DowngradeEpisodeIpcView[]>([])
   const [downAmount, setDownAmount] = useState('')
-  const [downAmountLeft, setDownAmountLeft] = useState(false)
   const [downAddr, setDownAddr] = useState('')
-  const [downAddrLeft, setDownAddrLeft] = useState(false)
   const [downStage, setDownStage] = useState<Stage>('form')
   const [downPlan, setDownPlan] = useState<DowngradePlanView | null>(null)
   const [downTxid, setDownTxid] = useState('')
@@ -146,8 +142,7 @@ export function Convert() {
   }, [refresh])
 
   const review = async (): Promise<void> => {
-    setAmountLeft(true)
-    if (request === null) return
+    if (busy || !upFields.submit() || request === null) return
     setBusy(true)
     setError(null)
     try {
@@ -182,6 +177,7 @@ export function Convert() {
   }
 
   const doReturn = async (): Promise<void> => {
+    if (busy || !returnFields.submit()) return
     setBusy(true)
     setError(null)
     try {
@@ -195,7 +191,8 @@ export function Convert() {
     }
   }
 
-  const downAddrLooksValid = btcAddrLooksValid(downAddr, buildNet)
+  const sourceAddressError = (value: string): string | null =>
+    value.trim() === '' ? `Enter a ${src} address.` : btcAddrLooksValid(value, buildNet) ? null : `That does not look like a ${buildNet ?? 'mainnet'} ${src} address.`
 
   // What the downgrade can spend — the same "available" the Send screen
   // shows: mature, verified, unfrozen native coins (the fee still comes out of it).
@@ -205,12 +202,14 @@ export function Convert() {
     [coinsData],
   )
   const downAmountCheck = validateAmount(downAmount, { available: coinsData === undefined ? null : downAvailable })
-  const downAmountInvalid = downAmountCheck.atomic === null || downAmountCheck.error !== null
-  const showDownAmountError = downAmountLeft && downAmountCheck.error !== null
+  const downFields = useFieldErrors({
+    amount: downAmount.trim() === '' ? 'Enter an amount.' : downAmountCheck.error,
+    address: sourceAddressError(downAddr),
+  })
+  const downAmountField = downFields.field('amount')
 
   const downReview = async (): Promise<void> => {
-    setDownAmountLeft(true)
-    if (downAmountInvalid || downAmountCheck.atomic === null) return
+    if (downBusy || !downFields.submit() || downAmountCheck.atomic === null) return
     setDownBusy(true)
     setDownError(null)
     try {
@@ -299,19 +298,31 @@ export function Convert() {
   const amountInvalid = amountCheck.atomic === null || amountCheck.error !== null
   const request: UpgradeConvertRequest | null = amountInvalid || amountCheck.atomic === null
     ? null : convertAll ? { mode: 'all' } : { mode: 'amount', amountSat: amountCheck.atomic.toString() }
-  const showAmountError = amountCheck.error !== null && (convertAll ? hasFunds : amountLeft)
+  const upFields = useFieldErrors({
+    amount: convertAll ? null : amount.trim() === '' ? 'Enter an amount or use All.' : amountCheck.error,
+    dest: dest.trim() === '' ? 'Enter a destination address.' : null,
+  })
+  const amountField = upFields.field('amount')
+  // In All mode the field is locked, so a balance below the minimum is shown at once and holds the button.
+  const allError = convertAll && hasFunds ? amountCheck.error : null
+  const amountError = convertAll ? allError : amountField.error
+  const showAmountError = amountError !== null
   const amountHintId = useId()
   // One hint line UNDER the amount row, so its appearance never moves the row
   // itself: the minimum in manual mode, the fee note in All mode.
   const amountHint = ((): string | null => {
-    if (showAmountError) return amountCheck.error
+    if (showAmountError) return null
     if (convertAll) return 'The network fee is subtracted from this amount at review.'
     return minSat !== null ? `Minimum ${fromSat(minSat)} ${src}` : null
   })()
 
-  const returnAddrLooksValid = useMemo(() => btcAddrLooksValid(returnAddr, buildNet), [returnAddr, buildNet])
-  const returnInvalid = returnLeft && returnAddr.trim() !== '' && !returnAddrLooksValid
+  const returnFields = useFieldErrors({ address: sourceAddressError(returnAddr) })
+  const returnField = returnFields.field('address')
   const returnHintId = useId()
+  const submit = (run: () => Promise<void>) => (event: FormEvent): void => {
+    event.preventDefault()
+    void run()
+  }
   const directionTabs = useId()
 
   return (
@@ -393,15 +404,18 @@ export function Convert() {
           )}
 
           {stage === 'form' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+            <form className="convert-form" noValidate onSubmit={submit(review)}>
               {/* The hint lives BELOW the row, not inside the field: a hint
                   inside would grow the field's column and shift the All button
                   (which aligns to the column's bottom) as the text appears and
                   disappears. */}
               <div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div style={{ flex: 1 }}>
+                <div className="convert-field-row">
+                  <div className="convert-field-main">
                     <TextField
+                      ref={amountField.ref}
+                      required={!convertAll}
+                      autoComplete="off"
                       label={`Amount (${src})`}
                       mono
                       // "All" shows the balance it will spend (the network fee is
@@ -410,29 +424,35 @@ export function Convert() {
                       disabled={convertAll}
                       inputMode="decimal"
                       onChange={(e) => { setAmount(e.target.value); setError(null) }}
-                      onBlur={() => setAmountLeft(true)}
+                      onInput={amountField.onInput}
+                      onBlur={amountField.onBlur}
                       placeholder={convertAll ? 'Entire balance (minus network fee)' : '0.0'}
                       aria-label={`Amount in ${src}`}
-                      aria-describedby={amountHint !== null ? amountHintId : undefined}
+                      aria-describedby={showAmountError || amountHint !== null ? amountHintId : undefined}
                       state={showAmountError ? 'error' : 'default'}
                     />
                   </div>
-                  {/* Same height as .field (46px) so the row lines up. */}
-                  <Button variant={convertAll ? 'primary' : 'secondary'} style={{ height: 46 }} onClick={() => setConvertAll((v) => !v)}>
+                  <Button variant={convertAll ? 'primary' : 'secondary'} className="convert-field-action" onClick={() => {
+                    setConvertAll((v) => !v)
+                    upFields.clear('amount')
+                    setError(null)
+                  }}>
                     {convertAll ? 'All ✓' : 'All'}
                   </Button>
                 </div>
-                {amountHint !== null && (
-                  <div id={amountHintId} aria-live="polite" className={showAmountError ? 'field-hint field-hint--error' : 'field-hint'}>{amountHint}</div>
-                )}
+                {amountError !== null
+                  ? <div id={amountHintId} className="field-error"><ErrorMessage text={amountError} /></div>
+                  : amountHint !== null && <div id={amountHintId} className="field-hint">{amountHint}</div>}
               </div>
               <TextField
+                required
                 label={`Receive to (${brand.assetName} address)`}
                 mono
                 value={dest}
-                onChange={(e) => setDest(e.target.value)}
+                onChange={(e) => { setDest(e.target.value); setError(null) }}
                 placeholder={addressHint}
                 aria-label="Destination address"
+                {...upFields.field('dest')}
               />
               <Alert variant="note">
                 <span>
@@ -440,11 +460,11 @@ export function Convert() {
                   3–4 hours.
                 </span>
               </Alert>
-              {error !== null && <div className="field-hint field-hint--error">{error}</div>}
-              <Button size="cta" disabled={busy || !hasFunds || dest.trim() === '' || amountInvalid} onClick={() => void review()}>
+              {error !== null && <div role="alert" className="field-hint field-hint--error">{error}</div>}
+              <Button type="submit" size="cta" disabled={busy || !hasFunds || allError !== null}>
                 {busy ? 'Preparing…' : hasFunds ? 'Review conversion' : checking ? 'Checking balance…' : balanceMissing ? 'Balance unavailable' : `Waiting for ${src} deposit…`}
               </Button>
-            </div>
+            </form>
           )}
 
           {stage === 'review' && plan !== null && (
@@ -455,7 +475,7 @@ export function Convert() {
                 {BigInt(plan.changeValueSat) > 0n && <Row label="Stays on staging" value={`${fmtSat(plan.changeValueSat)} ${src} → next address`} />}
                 <Row label="Credited to" value={dest.trim()} mono />
               </div>
-              {error !== null && <div className="field-hint field-hint--error">{error}</div>}
+              {error !== null && <div role="alert" className="field-hint field-hint--error">{error}</div>}
               <div style={{ display: 'flex', gap: 10 }}>
                 <Button variant="secondary" size="cta" style={{ width: 120, flex: 'none' }} disabled={busy} onClick={() => setStage('form')}>
                   Back
@@ -531,29 +551,31 @@ export function Convert() {
               Returned — txid <CopyValue text={returnResult} style={{ fontFamily: 'var(--mono)' }} />
             </div>
           ) : (
-            <div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                <div style={{ flex: 1 }}>
+            <form noValidate onSubmit={submit(doReturn)}>
+              <div className="convert-field-row">
+                <div className="convert-field-main">
                   <TextField
+                    ref={returnField.ref}
+                    required
                     label={`Return all ${src} to`}
                     mono
                     value={returnAddr}
-                    onChange={(e) => setReturnAddr(e.target.value)}
-                    onBlur={() => setReturnLeft(true)}
+                    onChange={(e) => { setReturnAddr(e.target.value); setError(null) }}
+                    onInput={returnField.onInput}
+                    onBlur={returnField.onBlur}
                     placeholder={`${src} address`}
                     aria-label="Return address"
-                    aria-describedby={returnInvalid ? returnHintId : undefined}
-                    state={returnInvalid ? 'error' : 'default'}
+                    aria-describedby={returnField.error !== null ? returnHintId : undefined}
+                    state={returnField.error !== null ? 'error' : 'default'}
                   />
                 </div>
-                {/* Same height as .field (46px) so the row lines up. */}
-                <Button variant="secondary" style={{ height: 46 }} disabled={busy || !returnAddrLooksValid} onClick={() => void doReturn()}>
+                <Button type="submit" variant="secondary" className="convert-field-action" disabled={busy}>
                   Return
                 </Button>
               </div>
               {/* Under the row, so its appearance never moves the button off the field. */}
-              {returnInvalid && <div id={returnHintId} className="field-hint field-hint--error">That does not look like a {buildNet ?? 'mainnet'} {src} address.</div>}
-            </div>
+              {returnField.error !== null && <div id={returnHintId} className="field-error"><ErrorMessage text={returnField.error} /></div>}
+            </form>
           )}
         </section>
           </SegmentedPanel>
@@ -574,35 +596,35 @@ export function Convert() {
               </div>
 
               {downStage === 'form' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+                <form className="convert-form" noValidate onSubmit={submit(downReview)}>
                   <TextField
+                    required
+                    autoComplete="off"
                     label={`Amount (${nativeLabel})`}
                     mono
                     value={downAmount}
                     inputMode="decimal"
                     onChange={(e) => { setDownAmount(e.target.value); setDownError(null) }}
-                    onBlur={() => setDownAmountLeft(true)}
                     placeholder="0.0"
                     aria-label={`Amount in ${nativeLabel}`}
-                    state={showDownAmountError ? 'error' : 'default'}
-                    hint={showDownAmountError ? downAmountCheck.error : downAvailable > 0n ? `Up to ${fmtSat(downAvailable.toString())} ${nativeLabel} spendable (the network fee comes out of it).` : undefined}
+                    hint={downAmountField.error === null && downAvailable > 0n ? `Up to ${fmtSat(downAvailable.toString())} ${nativeLabel} spendable (the network fee comes out of it).` : undefined}
+                    {...downAmountField}
                   />
                   <TextField
+                    required
                     label={`Receive to (${src} address)`}
                     mono
                     value={downAddr}
-                    onChange={(e) => setDownAddr(e.target.value)}
-                    onBlur={() => setDownAddrLeft(true)}
+                    onChange={(e) => { setDownAddr(e.target.value); setDownError(null) }}
                     placeholder={`${src} address`}
                     aria-label="BTC destination address"
-                    state={downAddrLeft && downAddr.trim() !== '' && !downAddrLooksValid ? 'error' : 'default'}
-                    hint={downAddrLeft && downAddr.trim() !== '' && !downAddrLooksValid ? `That does not look like a ${buildNet ?? 'mainnet'} ${src} address.` : undefined}
+                    {...downFields.field('address')}
                   />
-                  {downError !== null && <div className="field-hint field-hint--error">{downError}</div>}
-                  <Button disabled={downBusy || downAmountInvalid || coinsData === undefined || !downAddrLooksValid} onClick={() => void downReview()}>
+                  {downError !== null && <div role="alert" className="field-hint field-hint--error">{downError}</div>}
+                  <Button type="submit" disabled={downBusy || coinsData === undefined}>
                     {downBusy ? 'Preparing…' : 'Review'}
                   </Button>
-                </div>
+                </form>
               )}
 
               {downStage === 'review' && downPlan !== null && (
@@ -619,7 +641,7 @@ export function Convert() {
                   <Alert variant="note">
                     Once the service picks it up, this conversion can’t be cancelled.
                   </Alert>
-                  {downError !== null && <div className="field-hint field-hint--error">{downError}</div>}
+                  {downError !== null && <div role="alert" className="field-hint field-hint--error">{downError}</div>}
                   <div style={{ display: 'flex', gap: 10 }}>
                     <Button variant="secondary" style={{ flex: 1 }} disabled={downBusy} onClick={() => setDownStage('form')}>
                       Back
@@ -707,7 +729,7 @@ export function Convert() {
                 ))
               )}
               {downError !== null && direction === 'down' && (
-                <div className="field-hint field-hint--error" style={{ padding: '0 20px 14px' }}>{downError}</div>
+                <div role={downStage === 'form' || downStage === 'review' ? undefined : 'alert'} className="field-hint field-hint--error" style={{ padding: '0 20px 14px' }}>{downError}</div>
               )}
             </section>
           </SegmentedPanel>

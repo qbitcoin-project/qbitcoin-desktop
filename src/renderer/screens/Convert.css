@@ -127,3 +127,25 @@
   font-size: 13px;
   color: var(--ink-500);
 }
+
+.convert-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.convert-field-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.convert-field-main {
+  flex: 1;
+}
+
+/* Same height as .field, so the row lines up. */
+.btn.convert-field-action {
+  height: 46px;
+}
