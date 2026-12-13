@@ -217,16 +217,22 @@ export function LabelInput({ onCommit, onCancel, compact = false, onKeyDown, ...
 }
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'type'> {
+  ref?: Ref<HTMLInputElement>
   label: ReactNode
+  error?: string | null
 }
 
-export function Checkbox({ label, id, ...rest }: CheckboxProps) {
+export function Checkbox({ label, error, id, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...rest }: CheckboxProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
+  const a11y = useA11yProps(fieldId, undefined, 'default', error, describedBy, invalid)
   return (
-    <label className="checkbox-row" htmlFor={fieldId}>
-      <input id={fieldId} type="checkbox" {...rest} />
-      <span>{label}</span>
-    </label>
+    <div>
+      <label className={hasError(error) ? 'checkbox-row checkbox-row--error' : 'checkbox-row'} htmlFor={fieldId}>
+        <input id={fieldId} type="checkbox" {...rest} {...a11y} />
+        <span>{label}</span>
+      </label>
+      <FieldError fieldId={fieldId} error={error} />
+    </div>
   )
 }

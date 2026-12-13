@@ -1,0 +1,7 @@
+{
+  "id": "create-seed-wallet",
+  "scope": "shared",
+  "type": "added",
+  "bump": "minor",
+  "text": "Add wallet can create a new wallet with its own recovery phrase."
+}

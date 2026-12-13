@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { AddressAlgo, WatchInput } from '../../shared/protocol'
+import { NewWalletPhrase, NewWalletQuiz, useNewWallet } from './NewWalletSteps'
 import { SensitiveContent, secretInputProps } from './SensitiveContent'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useKeyInspection } from '../lib/useKeyInspection'
@@ -9,15 +10,29 @@ import { brand } from '../brand'
 import { resetWalletData, setWallets, useWallets } from '../lib/walletData'
 import { wallet } from '../lib/wallet'
 import { Alert, AtomIcon, Button, Modal, PasswordField, Pill, Segmented, TextArea, TextField, submitOnEnter } from '../ui'
+import './AddWalletDialog.css'
 
-type Mode = 'watch' | 'seed' | 'key'
+type Mode = 'new' | 'seed' | 'key' | 'watch'
 type Kind = 'descriptor' | 'xpub' | 'addresses'
 
 const MODES: { value: Mode; label: string }[] = [
-  { value: 'watch', label: 'Watch-only' },
+  { value: 'new', label: 'New wallet' },
   { value: 'seed', label: 'Recovery phrase' },
   { value: 'key', label: 'Private key' },
+  { value: 'watch', label: 'Watch-only' },
 ]
+
+const SUBTITLE: Record<Exclude<Mode, 'new'>, string> = {
+  seed: 'Import a wallet from its recovery phrase — its seed is stored encrypted on this device',
+  key: 'Import a single private key — one fixed address, stored encrypted on this device',
+  watch: "Follow a wallet's balance without its keys",
+}
+
+const STEP_TITLE = {
+  name: 'Step 1 of 3: name your new wallet',
+  phrase: 'Step 2 of 3: save its recovery phrase',
+  confirm: 'Step 3 of 3: enter three words from the phrase you saved',
+}
 
 const ALGO_LABEL: Record<AddressAlgo, string> = { ecdsa: 'ECDSA', schnorr: 'Schnorr', falcon512: 'Falcon-512' }
 
@@ -45,17 +60,18 @@ function toInput(kind: Kind, text: string): WatchInput {
   return { kind: 'descriptor', text: text.trim() }
 }
 
-// Add a wallet: either a watch-only source (descriptor/xpub/addresses) or a second
-// seed imported from its recovery phrase. Presentational shell around the main-process
-// add calls; validation errors surface inline. Fields reset each time the dialog opens,
-// and the new wallet is switched to on success.
+// Add a wallet: a new one with its own recovery phrase, a second seed or a single key
+// imported from a backup, or a watch-only source (descriptor/xpub/addresses).
+// Presentational shell around the main-process add calls; validation errors surface
+// inline. Fields reset each time the dialog opens, and the new wallet is switched to
+// on success.
 export function AddWalletDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <AddWalletForm onClose={onClose} /> : null
 }
 
 function AddWalletForm({ onClose }: { onClose: () => void }) {
   const wallets = useWallets()
-  const [mode, setMode] = useState<Mode>('watch')
+  const [mode, setMode] = useState<Mode>('new')
   const [kind, setKind] = useState<Kind>('descriptor')
   const [label, setLabel] = useState('')
   const [text, setText] = useState('')
@@ -63,30 +79,36 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const operation = useOperation()
   const { busy } = operation
-  const access = useSensitiveSession(mode === 'key' ? 'key-input' : 'seed-input', mode !== 'watch')
+  const access = useSensitiveSession(mode === 'key' ? 'key-input' : 'seed-input', mode === 'seed' || mode === 'key')
   const { inspection, keyAlgo, setKeyAlgo } = useKeyInspection(text, mode === 'key', access, setError)
+  const flow = useNewWallet(mode === 'new')
+  const stepId = useId()
+  const step = mode === 'new' ? flow.step : 'name'
 
   const close = (): void => {
     if (operation.pending.current) return
-    access.controller.stop('closed'); setText(''); setPassphrase(''); onClose()
+    access.controller.stop('closed'); flow.reset('closed'); setText(''); setPassphrase(''); onClose()
   }
   const changeMode = (value: Mode): void => {
     if (operation.pending.current) return
-    access.controller.stop('mode'); setText(''); setPassphrase(''); setError(null); setMode(value)
+    access.controller.stop('mode'); flow.reset('mode'); setText(''); setPassphrase(''); setError(null); setMode(value)
   }
 
   const ready = (mode === 'watch' || access.active) && text.trim().length > 0 && (mode !== 'key' || keyAlgo !== null)
   const add = async (): Promise<void> => {
-    if (!ready || (mode !== 'watch' && !access.controller.ticket()) || !operation.start()) return
+    if (mode === 'new' ? !flow.verify() : !ready || (mode !== 'watch' && !access.controller.ticket())) return
+    if (!operation.start()) return
     setError(null)
     try {
       const before = wallets.map((w) => w.id)
       const list =
-        mode === 'seed'
-          ? await wallet.addSeedWallet(label, text, passphrase === '' ? undefined : passphrase)
-          : mode === 'key'
-            ? await wallet.addKeyWallet(label, text, keyAlgo ?? undefined)
-            : await wallet.addWatchWallet(label, toInput(kind, text))
+        mode === 'new'
+          ? await wallet.addSeedWallet(label.trim() === '' ? 'New wallet' : label, flow.mnemonic)
+          : mode === 'seed'
+            ? await wallet.addSeedWallet(label, text, passphrase === '' ? undefined : passphrase)
+            : mode === 'key'
+              ? await wallet.addKeyWallet(label, text, keyAlgo ?? undefined)
+              : await wallet.addWatchWallet(label, toInput(kind, text))
       if (!operation.current()) return
       setText(''); setPassphrase(''); access.controller.stop('completed')
       // Switch to the wallet we just added (the id that wasn't present before).
@@ -109,27 +131,58 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
 
   const footer = (
     <>
-      <Button variant="secondary" style={{ flex: 1 }} disabled={busy} onClick={close}>
-        Cancel
-      </Button>
-      <Button type="submit" style={{ flex: 1 }} disabled={busy || !ready}>
-        {busy ? 'Adding…' : 'Add wallet'}
-      </Button>
+      {step === 'name' ? (
+        <Button variant="secondary" className="modal-action" disabled={busy} onClick={close}>
+          Cancel
+        </Button>
+      ) : (
+        <Button variant="secondary" className="modal-action" disabled={busy} onClick={flow.back}>
+          Back
+        </Button>
+      )}
+      {mode !== 'new' ? (
+        <Button type="submit" className="modal-action" disabled={busy || !ready}>
+          {busy ? 'Adding…' : 'Add wallet'}
+        </Button>
+      ) : step === 'confirm' ? (
+        <Button type="submit" className="modal-action" disabled={busy}>
+          {busy ? 'Creating…' : 'Create wallet'}
+        </Button>
+      ) : (
+        <Button type="submit" className="modal-action" disabled={step === 'phrase' && !flow.revealed}>
+          Continue
+        </Button>
+      )}
     </>
   )
 
   const subtitle =
-    mode === 'seed'
-      ? 'Import a wallet from its recovery phrase — its seed is stored encrypted on this device'
-      : mode === 'key'
-        ? 'Import a single private key — one fixed address, stored encrypted on this device'
-        : "Follow a wallet's balance without its keys"
+    mode !== 'new'
+      ? SUBTITLE[mode]
+      : STEP_TITLE[step]
+  const submit = (): void => {
+    if (mode !== 'new' || step === 'confirm') void add()
+    else if (step === 'name') flow.start()
+    else flow.next()
+  }
+  const name = <TextField label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={mode === 'watch' || mode === 'key' ? 'e.g. Cold vault' : 'e.g. Savings'} aria-label="Wallet name" />
   return (
-    <Modal open busy={busy} onClose={close} onSubmit={() => void add()} error={error} title="Add wallet" subtitle={subtitle} width={460} footer={footer}>
+    <Modal open busy={busy} step={flow.step} onClose={close} onSubmit={submit} error={error} title="Add wallet" subtitle={<span id={stepId}>{subtitle}</span>} width={520} footer={footer}>
       <div className="form-fields">
-        <Segmented options={MODES} value={mode} onChange={changeMode} ariaLabel="Wallet type" />
-        <TextField label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={mode === 'seed' ? 'e.g. Savings' : 'e.g. Cold vault'} aria-label="Wallet name" />
-        {mode === 'seed' ? (
+        {step === 'name' && <div className="wallet-modes"><Segmented options={MODES} value={mode} onChange={changeMode} ariaLabel="Wallet type" /></div>}
+        {mode !== 'new' && name}
+        {mode === 'new' ? (
+          <div className="new-wallet-step" role="group" aria-labelledby={stepId}>
+            {step === 'confirm' ? <NewWalletQuiz flow={flow} /> : step === 'phrase' ? <NewWalletPhrase flow={flow} /> : (
+              <>
+                {name}
+                <Alert variant="caution">
+                  This wallet gets its own recovery phrase. The phrases of your other wallets do <strong>not</strong> restore it.
+                </Alert>
+              </>
+            )}
+          </div>
+        ) : mode === 'seed' ? (
           <SensitiveContent access={access} action="Enter recovery phrase">
             <TextArea {...secretInputProps}
               label="Recovery phrase"

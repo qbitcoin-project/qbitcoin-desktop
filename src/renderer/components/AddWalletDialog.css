@@ -1,0 +1,10 @@
+.wallet-modes .segmented-btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.new-wallet-step,
+.new-wallet-phrase {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

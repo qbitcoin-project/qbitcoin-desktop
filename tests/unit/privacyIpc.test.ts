@@ -87,6 +87,21 @@ describe('privacy and wallet IPC boundary', () => {
     expect((await call({ type: 'wallets.revealBackup', walletId: 'default', password: 'pw', sessionId: reveal.sessionId })).ok).toBe(false)
     manager.remove(1)
   })
+  it('issues a new phrase to an unlocked wallet only under a live new-phrase session', async () => {
+    const { call, manager, handle, status } = setup()
+    for (const purpose of ['seed-input', 'key-input', 'reveal'] as const) {
+      const other = manager.begin(1, purpose, true)
+      expect((await call({ type: 'vault.generateMnemonic', sessionId: other.sessionId })).ok).toBe(false)
+    }
+    expect(handle).not.toHaveBeenCalled()
+    const session = manager.begin(1, 'onboarding', true)
+    expect(await status()).toBe('unlocked')
+    expect(await call({ type: 'vault.generateMnemonic', sessionId: session.sessionId })).toEqual(ok('public-test-phrase'))
+    manager.end(1, session.sessionId)
+    expect((await call({ type: 'vault.generateMnemonic', sessionId: session.sessionId })).ok).toBe(false)
+    expect(handle).toHaveBeenCalledTimes(1)
+    manager.remove(1)
+  })
   it('rejects repeated in-flight reveals and malformed passwords', async () => {
     const { call, manager, handle } = setup()
     const session = manager.begin(1, 'reveal', true)

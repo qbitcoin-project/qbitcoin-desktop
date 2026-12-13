@@ -39,6 +39,7 @@ test('export a descriptor, add it as a watch wallet, see it blocked, then remove
 
     // Accounts → add it back as a watch-only wallet.
     await page.getByRole('button', { name: 'Add wallet' }).click()
+    await page.getByRole('dialog').getByRole('radio', { name: 'Watch-only', exact: true }).click()
     await page.getByLabel('Wallet name').fill('Cold vault')
     await page.getByRole('textbox', { name: 'Watch descriptor', exact: true }).fill(descriptor)
     await page.getByRole('dialog').getByRole('button', { name: 'Add wallet' }).click()

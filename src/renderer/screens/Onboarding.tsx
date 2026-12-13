@@ -3,6 +3,7 @@ import { brand } from '../brand'
 import { hasTouchIdEntry } from '../components/WalletTouchId'
 import { RecoveryPhrase } from '../components/RecoveryPhrase'
 import { SensitiveContent, secretInputProps } from '../components/SensitiveContent'
+import { pickThree } from '../lib/phraseQuiz'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useOperation } from '../lib/useOperation'
 import { wallet } from '../lib/wallet'
@@ -15,13 +16,6 @@ import { AtomIcon, Button, CheckIcon, ChevLeftIcon, CopyIcon, EyeIcon, Logo, Pas
 // are never persisted in the renderer.
 type Step = 'welcome' | 'password' | 'seed' | 'confirm' | 'import' | 'done'
 type Mode = 'create' | 'import'
-
-// Pick three distinct word positions to quiz on, in ascending order.
-function pickThree(count: number): number[] {
-  const idx = new Set<number>()
-  while (idx.size < Math.min(3, count)) idx.add(Math.floor(Math.random() * count))
-  return [...idx].sort((a, b) => a - b)
-}
 
 export function Onboarding({ onComplete }: { onComplete: (offer?: boolean) => void }) {
   const [step, setStep] = useState<Step>('welcome')

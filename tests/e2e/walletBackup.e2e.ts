@@ -241,6 +241,7 @@ test('watch address lists export fully and never offer a secret', async () => {
   try {
     await page.getByRole('button', { name: 'Add wallet', exact: true }).click()
     const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: 'Watch-only', exact: true }).click()
     await dialog.getByRole('radio', { name: 'Addresses', exact: true }).click()
     await dialog.getByRole('textbox', { name: 'Addresses', exact: true }).fill(addresses.join('\n'))
     await dialog.getByRole('button', { name: 'Add wallet', exact: true }).click()

@@ -640,9 +640,14 @@ textarea.field {
   background: var(--well);
   cursor: pointer;
 }
+.checkbox-row--error {
+  border-color: var(--danger);
+}
 .checkbox-row > input {
+  flex: none;
   width: 16px;
   height: 16px;
+  margin: 0;
   accent-color: var(--primary);
 }
 .checkbox-row > span {
