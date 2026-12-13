@@ -1,0 +1,7 @@
+{
+  "id": "send-field-errors",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Send keeps Review send active, shows an error under each field that needs fixing and submits with Enter."
+}

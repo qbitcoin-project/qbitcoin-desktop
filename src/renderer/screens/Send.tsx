@@ -1,15 +1,17 @@
 import { ordinaryCoinAvailable } from '../../shared/coinAvailability'
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { SendPreview, TokenBalance, TokenSendPreview } from '../../shared/protocol'
 import { isMature } from '../../shared/maturity'
 import { sendRecovery } from '../../shared/sendErrors'
-import { formatNative, formatToken, parseNative, parseToken, tokenLabels } from '../lib/format'
+import { formatNative, formatToken, tokenLabels } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { validateAmount } from '../lib/amountValidation'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { DelegationNotice } from '../components/DelegationNotice'
 import { coinSelectionShort, isInsufficientFundsError } from '../lib/sendValidation'
 import { invalidate, setContacts as cacheSetContacts, useActiveWallet, useAddressPlaceholder, useAssetLabel, useCoins, useContacts, useTokens, useSummary } from '../lib/walletData'
-import { Alert, AlertIcon, Button, CheckIcon, ChevDownIcon, ChevRightIcon, CoinsIcon, ContactDialog, ContactIcon, CopyIcon, EyeIcon, Pill, PlusIcon, Screen, TextField } from '../ui'
+import { Alert, AlertIcon, Button, CheckIcon, ChevDownIcon, ChevRightIcon, CoinsIcon, ContactDialog, ContactIcon, CopyIcon, ErrorMessage, EyeIcon, Pill, PlusIcon, Screen, TextField } from '../ui'
+import './Send.css'
 
 // Send flow: form → review (built + held in main) → sending (sign + broadcast) →
 // done / failed. The renderer never builds or signs; it calls window.wallet and
@@ -20,8 +22,9 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
   const [stage, setStage] = useState<Stage>('form')
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
-  const [amountLeft, setAmountLeft] = useState(false)
-  const amountHintId = useId()
+  const formId = useId()
+  const amountRef = useRef<HTMLInputElement | null>(null)
+  const coinsRef = useRef<HTMLButtonElement>(null)
   const [preview, setPreview] = useState<SendPreview | null>(null)
   const [tokenPreview, setTokenPreview] = useState<TokenSendPreview | null>(null)
   const [txid, setTxid] = useState('')
@@ -72,14 +75,19 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
   const needsUnstake = onUnstake !== undefined && hasStakingBalance && (feeShort || feeBlocked || nativeAvailable === '0' ||
     (asset === null && amountCheck.atomic !== null && nativeAvailable !== null && amountCheck.atomic > BigInt(nativeAvailable)))
   const amountInvalid = amountCheck.atomic === null || amountCheck.error !== null
-  const showAmountError = amountLeft && amountCheck.error !== null
+  const fields = useFieldErrors({
+    recipient: recipient.trim() === '' ? 'Enter a recipient address.' : null,
+    amount: maxMode ? null : amount.trim() === '' ? 'Enter an amount or use Max.' : amountCheck.error,
+  })
+  const recipientField = fields.field('recipient')
+  const amountField = fields.field('amount')
 
   // Switching asset starts a fresh compose — clear the amount, fee and any errors.
   function switchAsset(next: TokenBalance | null): void {
     setAsset(next)
     setAssetMenuOpen(false)
     setAmount('')
-    setAmountLeft(false)
+    fields.clear('amount')
     setFormFee(null)
     setFeeBlocked(false)
     setFeeShort(false)
@@ -182,6 +190,10 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
   }, [recipient, amount, amountInvalid, coinKey, stage, maxMode, asset])
 
   const busy = stage === 'building' || stage === 'sending'
+  const fundsWarning = !amountInvalid && (feeBlocked || (feeShort && selectedCoins.size === 0))
+  const amountErrorId = `${formId}-amount-error`
+  const fundsId = `${formId}-funds`
+  const coinsShortId = `${formId}-coins-short`
   const matched = contacts.find((c) => c.address === recipient.trim()) ?? null
 
   // Enable send-max for native coin: fills the amount with the whole (selected)
@@ -194,6 +206,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
       .maxSendable(outpoints)
       .then((m) => {
         setAmount(formatNative(m.amountAtomic))
+        fields.clear('amount')
         setFormFee(m.feeAtomic)
         setMaxMode(true)
         setError(null)
@@ -204,60 +217,25 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
   }
 
   async function review(): Promise<void> {
+    if (busy || maxLoading) return
     setError(null)
-    setAmountLeft(true)
-    if (amountInvalid || maxLoading || feeLoading) return
-    // Token transfer: the amount is in the token's units; the fee is native coin.
-    if (asset !== null) {
-      let atomic: bigint
-      try {
-        atomic = parseToken(amount, asset.decimals)
-      } catch (e) {
-        setError((e as Error).message)
-        return
-      }
-      if (atomic <= 0n) {
-        setError('Amount must be greater than zero.')
-        return
-      }
-      setStage('building')
-      try {
-        setTokenPreview(await wallet.buildTokenSend(asset.id, recipient.trim(), atomic.toString()))
-        setStage('review')
-      } catch (e) {
-        setError((e as Error).message)
-        setStage(e instanceof Error && e.name === 'SendUncertainError' ? 'failed' : 'form')
-        setRecovery('retry')
-      }
+    if (!fields.submit()) return
+    if (coinShort) {
+      setCoinOpen(true)
+      coinsRef.current?.focus()
       return
     }
-    // Send-max ignores the typed amount — main spends the whole pool to one output.
-    if (maxMode) {
-      setStage('building')
-      try {
-        setPreview(await wallet.buildSend(recipient.trim(), '0', outpoints, true))
-        setStage('review')
-      } catch (e) {
-        setError((e as Error).message)
-        setStage(e instanceof Error && e.name === 'SendUncertainError' ? 'failed' : 'form')
-        setRecovery('retry')
-      }
+    if (fundsWarning) {
+      amountRef.current?.focus()
       return
     }
-    let atomic: bigint
-    try {
-      atomic = parseNative(amount)
-    } catch (e) {
-      setError((e as Error).message)
-      return
-    }
-    if (atomic <= 0n) {
-      setError('Amount must be greater than zero.')
-      return
-    }
+    const to = recipient.trim()
+    const value = (amountCheck.atomic ?? 0n).toString()
     setStage('building')
     try {
-      setPreview(await wallet.buildSend(recipient.trim(), atomic.toString(), outpoints))
+      // Send-max ignores the typed amount - main spends the whole pool to one output.
+      if (asset !== null) setTokenPreview(await wallet.buildTokenSend(asset.id, to, value))
+      else setPreview(await wallet.buildSend(to, maxMode ? '0' : value, outpoints, maxMode || undefined))
       setStage('review')
     } catch (e) {
       setError((e as Error).message)
@@ -311,28 +289,32 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
     <Screen center>
       <div style={{ maxWidth: 480, width: '100%', margin: '40px auto' }}>
         {(stage === 'form' || stage === 'building') && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
+          <form className="send-form" noValidate onSubmit={(event) => {
+            event.preventDefault()
+            void review()
+          }}>
             {activeWallet?.delegatePubkeyhash && <DelegationNotice delegatePubkeyhash={activeWallet.delegatePubkeyhash} />}
             {/* Recipient */}
-            <div style={{ position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: 7 }}>
-                <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--ink-700)' }}>Recipient</span>
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen((o) => !o)}
-                  aria-expanded={pickerOpen}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, border: 'none', background: 'transparent', color: 'var(--primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-                >
+            <div className="send-block">
+              <div className="send-field-head">
+                <label className="field-label" htmlFor={`${formId}-recipient`}>Recipient</label>
+                <button type="button" className="send-contacts" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
                   <ContactIcon size={14} />
                   From contacts
                 </button>
               </div>
               <TextField
+                id={`${formId}-recipient`}
                 mono
+                required
                 value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
+                onChange={(e) => {
+                  setRecipient(e.target.value)
+                  setError(null)
+                }}
                 placeholder={`Address or contact (${addressHint})`}
                 aria-label="Recipient address"
+                {...recipientField}
               />
               {/* Click-away layer: a dropdown must close when the user clicks
                   anywhere else, not only on the toggle again. */}
@@ -346,6 +328,8 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
                       className="picker-row"
                       onClick={() => {
                         setRecipient(c.address)
+                        fields.clear('recipient')
+                        setError(null)
                         setPickerOpen(false)
                       }}
                       style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '9px 11px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', textAlign: 'left' }}
@@ -396,70 +380,72 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
             </div>
 
             {/* Amount */}
-            <div style={{ position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: 7 }}>
-                <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: 'var(--ink-700)' }}>Amount</span>
-                {availableLabel !== null && <span style={{ fontSize: 12, color: 'var(--ink-500)' }}>Available now {availableLabel}</span>}
+            <div className="send-block">
+              <div className="send-field-head">
+                <label className="field-label" htmlFor={`${formId}-amount`}>Amount</label>
+                {availableLabel !== null && <span className="send-available">Available now {availableLabel}</span>}
               </div>
-              <div className={showAmountError ? 'field-wrap field-wrap--error' : 'field-wrap'} style={{ gap: 10, height: 56, padding: '0 14px' }}>
+              <div className={amountField.error !== null ? 'field-wrap send-amount field-wrap--error' : 'field-wrap send-amount'}>
                 <input
+                  ref={(node) => {
+                    amountRef.current = node
+                    amountField.ref(node)
+                  }}
+                  id={`${formId}-amount`}
+                  required={!maxMode}
+                  autoComplete="off"
                   value={amount}
                   onChange={(e) => {
                     setAmount(e.target.value)
                     setError(null)
                     if (maxMode) setMaxMode(false)
                   }}
-                  onBlur={() => setAmountLeft(true)}
-                  aria-invalid={showAmountError || undefined}
-                  aria-describedby={showAmountError ? amountHintId : undefined}
+                  onInput={amountField.onInput}
+                  onBlur={amountField.onBlur}
+                  aria-invalid={amountField.error !== null || undefined}
+                  aria-describedby={amountField.error !== null ? amountErrorId : fundsWarning ? fundsId : undefined}
                   inputMode="decimal"
                   placeholder="0.00"
                   aria-label={`Amount in ${assetSym}`}
-                  style={{ fontSize: 26, fontWeight: 600, fontFamily: 'var(--display-font)', fontVariantNumeric: 'tabular-nums' }}
                 />
                 {/* Asset selector — only when there's a token to switch to; otherwise the native coin is fixed. */}
                 {tokens.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setAssetMenuOpen((o) => !o)}
-                    aria-expanded={assetMenuOpen}
-                    aria-label="Select asset"
-                    style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border-s)', background: 'transparent', color: 'var(--ink-900)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
-                  >
+                  <button type="button" className="send-asset-pick" onClick={() => setAssetMenuOpen((o) => !o)} aria-expanded={assetMenuOpen} aria-label="Select asset">
                     {assetSym}
-                    <span style={{ display: 'flex', color: 'var(--ink-500)' }}>
+                    <span>
                       <ChevDownIcon size={15} />
                     </span>
                   </button>
                 ) : (
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-500)' }}>{assetSym}</span>
+                  <span className="send-asset">{assetSym}</span>
                 )}
                 <button
                   type="button"
+                  className="send-max"
                   aria-pressed={maxMode}
                   disabled={maxLoading || (asset !== null && tokenAvailable === null)}
                   onClick={() => {
                     if (asset !== null) {
                       // Only mature, unfrozen tokens can be selected; native coin pays the fee.
                       setAmount(formatToken((tokenAvailable ?? 0n).toString(), asset.decimals))
+                      fields.clear('amount')
+                      setError(null)
                       return
                     }
                     if (maxMode) {
                       setMaxMode(false)
                       setAmount('')
+                      fields.clear('amount')
                       setFormFee(null)
                       return
                     }
                     enableMax()
                   }}
-                  style={{ flex: 'none', minWidth: 48, height: 30, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-s)', background: maxMode ? 'var(--primary-soft)' : 'transparent', color: 'var(--primary)', fontSize: 12, fontWeight: 600, cursor: maxLoading ? 'default' : 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                 >
                   {maxLoading ? <span className="spinner spinner--xs" aria-label="Calculating" /> : 'Max'}
                 </button>
               </div>
-              {/* Reserve the error's space while editing so blur cannot move an action between pointer down and click. */}
-              {amountCheck.error !== null && <div id={amountHintId} role={showAmountError ? 'alert' : undefined}
-                style={{ visibility: showAmountError ? 'visible' : 'hidden' }} className="field-hint field-hint--error">{amountCheck.error}</div>}
+              {amountField.error !== null && <div id={amountErrorId} className="field-error"><ErrorMessage text={amountField.error} /></div>}
               {assetMenuOpen && (
                 <div style={{ position: 'absolute', top: 90, right: 0, zIndex: 20, width: 168, background: 'var(--card-el)', border: '1px solid var(--border-s)', borderRadius: 11, boxShadow: 'var(--shadow)', overflow: 'hidden', padding: 4 }}>
                   {[null, ...tokens].map((a) => {
@@ -502,13 +488,13 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
             {assetCoins.some((c) => c.maturityUnknown) && <Alert variant="warning">Some coins are excluded because their maturity could not be verified. Refresh the coin list before sending them.</Alert>}
 
             {!amountInvalid && feeBlocked && (
-              <Alert variant="warning">
+              <Alert variant="warning" id={fundsId}>
                 <span style={{ fontWeight: 600, color: 'var(--ink-900)' }}>You need a little {nativeLabel} to pay the network fee.</span> Add {nativeLabel} to send tokens.
               </Alert>
             )}
 
             {!amountInvalid && feeShort && selectedCoins.size === 0 && (
-              <Alert variant="warning">
+              <Alert variant="warning" id={fundsId}>
                 <div>
                   <span style={{ fontWeight: 600, color: 'var(--ink-900)' }}>Amount plus the network fee exceeds your spendable balance.</span> Lower the amount, or{' '}
                   <button type="button" onClick={enableMax} disabled={maxLoading} style={maxLinkStyle}>
@@ -528,12 +514,8 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
                token send picks its own UTXOs. Manual selection feeds `outpoints`. */}
             {asset === null && spendableCoins.length > 0 && (
               <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-                <button
-                  type="button"
-                  onClick={() => setCoinOpen((o) => !o)}
-                  aria-expanded={coinOpen}
-                  style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '15px 18px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}
-                >
+                <button ref={coinsRef} type="button" className="send-coins-toggle" onClick={() => setCoinOpen((o) => !o)} aria-expanded={coinOpen}
+                  aria-describedby={coinShort && coinOpen ? coinsShortId : undefined}>
                   <span style={{ display: 'flex', flex: 'none', color: 'var(--ink-500)' }}>
                     <CoinsIcon size={18} />
                   </span>
@@ -580,7 +562,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
                       </div>
                     )}
                     {coinShort && (
-                      <div style={{ margin: '4px 8px 6px', padding: '9px 11px', borderRadius: 9, background: 'color-mix(in srgb, var(--warning) 15%, transparent)', color: 'var(--warning)', fontSize: 12, fontWeight: 500, lineHeight: 1.45 }}>
+                      <div id={coinsShortId} className="send-coins-short">
                         Selected coins don’t cover the amount plus the network fee. Add more inputs, lower the amount, or{' '}
                         <button type="button" onClick={enableMax} disabled={maxLoading} style={{ ...maxLinkStyle, color: 'var(--warning)' }}>
                           send maximum
@@ -593,12 +575,12 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
               </div>
             )}
 
-            {error !== null && <div className="field-hint field-hint--error">{error}</div>}
+            {error !== null && <div role="alert" className="field-hint field-hint--error">{error}</div>}
 
-            <Button fullWidth disabled={busy || maxLoading || feeLoading || amountInvalid || availableLabel === null || feeBlocked || feeShort || coinShort || recipient.trim().length === 0} onClick={() => void review()}>
-              {stage === 'building' ? 'Preparing…' : 'Review send'}
+            <Button type="submit" fullWidth disabled={busy || maxLoading || availableLabel === null}>
+              {stage === 'building' ? 'Preparing…' : maxLoading ? 'Calculating…' : 'Review send'}
             </Button>
-          </div>
+          </form>
         )}
 
         {stage === 'review' && (preview !== null || tokenPreview !== null) && (
@@ -725,6 +707,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
             const updated = await wallet.addContact(name, address)
             cacheSetContacts(updated)
             setRecipient(address)
+            fields.clear('recipient')
           }}
         />
       </div>

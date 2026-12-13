@@ -47,11 +47,12 @@ const TEXT: Record<AlertVariant, React.CSSProperties> = {
   chip: { fontSize: 12, color: 'var(--warning)', fontWeight: 500 },
 }
 
-export function Alert({ variant = 'caution', children, style }: { variant?: AlertVariant; children: ReactNode; style?: React.CSSProperties }) {
+export function Alert({ variant = 'caution', children, style, id }: { variant?: AlertVariant; children: ReactNode; style?: React.CSSProperties; id?: string }) {
   const Icon = variant === 'success' ? CheckIcon : variant === 'error' ? CloseIcon : variant === 'info' ? RefreshIcon : variant === 'note' ? InfoIcon : AlertIcon
   const color = variant === 'success' ? 'var(--success)' : variant === 'error' ? 'var(--danger)' : variant === 'info' || variant === 'note' ? 'var(--ink-500)' : 'var(--warning)'
   return (
     <div
+      id={id}
       role={variant === 'error' ? 'alert' : 'status'}
       data-variant={variant}
       style={{ display: 'flex', alignItems: variant === 'chip' ? 'center' : 'flex-start', ...BOX[variant], ...style }}
