@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.0 — 2026-12-13
+
+### Added
+
+- Add wallet can create a new wallet with its own recovery phrase.
+
+### Changed
+
+- Add wallet and Send from a key keep their main button active and show an error under each field that needs fixing.
+- Convert keeps its Review and Return buttons active, shows an error under each field that needs fixing and submits with Enter.
+- Dialogs in Settings and Staking keep their main button active and show an error under each field that needs fixing.
+- Wallet setup, unlock and restore keep their main button active, show an error under each field that needs fixing and submit with Enter.
+- Send keeps Review send active, shows an error under each field that needs fixing and submits with Enter.
+
+### Fixed
+
+- Private keys exported in Bitcoin's compressed format can now be imported and used in Send from a key.
+- A double-click on Review no longer confirms a send or a stake; Send from a key and Add wallet got small keyboard and screen reader fixes.
+- The Paste button on the wallet restore screen no longer overlaps the recovery phrase field.
+- Send from a key submits on Enter and says what went wrong after a failed attempt; Staking dialogs no longer lose keyboard focus.
+
 ## 1.9.0 — 2026-12-08
 
 ### Fixed

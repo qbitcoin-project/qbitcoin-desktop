@@ -1,1 +1,50 @@
-null
+{
+  "version": "1.10.0",
+  "date": "2026-12-13",
+  "tag": "qbtc-v1.10.0",
+  "origin": "notes",
+  "changes": [
+    {
+      "id": "add-wallet-field-errors",
+      "hash": "8f325ff5b76f3ee7ee70666fd1bb886ca4ce13500e74ca1bdc79df7c0adad437"
+    },
+    {
+      "id": "compressed-private-key-import",
+      "hash": "d74a7fb2383a74f3e56f477c734215f87b5561b8ee1928e73daea8f24a494af4"
+    },
+    {
+      "id": "convert-field-errors",
+      "hash": "61e974ae6e1fc8750827eeaf66a76d6d6a91b6709d6a502e6f8bd94f0a206af4"
+    },
+    {
+      "id": "create-seed-wallet",
+      "hash": "2c1e8d5d37982bcbeda8132ffe8c1e90730aa5c9f289d94a48539779b80a56c2"
+    },
+    {
+      "id": "dialog-double-click-and-keyboard-fixes",
+      "hash": "1fec1d8f34053034b5d654e8e5cc925a56c398655028ec0ef7c66b11ba5d3b90"
+    },
+    {
+      "id": "dialog-field-errors",
+      "hash": "21058bdccae262adbd236df8198eaf0c914765f13928387ec4f274a62fb8efb6"
+    },
+    {
+      "id": "import-paste-button",
+      "hash": "f52e3f2da1cd81f45f3073d1024163a099d46e2bfa017e8af4d4fc1bd3c479b3"
+    },
+    {
+      "id": "onboarding-field-errors",
+      "hash": "6c337180d3241af2bd163788f8f8f1d7484a03645bc858d349271048696ab609"
+    },
+    {
+      "id": "send-field-errors",
+      "hash": "2a62ebc5b3d74a024ab36edc1b5bdc5f5857435b756497cc03800bd72e5c0350"
+    },
+    {
+      "id": "send-from-key-form",
+      "hash": "7bf69bb23de9b29000a1ce22bc4696c7f8594a3d66c76691eec140e13fdfc877"
+    }
+  ],
+  "body": "### Added\n\n- Add wallet can create a new wallet with its own recovery phrase.\n\n### Changed\n\n- Add wallet and Send from a key keep their main button active and show an error under each field that needs fixing.\n- Convert keeps its Review and Return buttons active, shows an error under each field that needs fixing and submits with Enter.\n- Dialogs in Settings and Staking keep their main button active and show an error under each field that needs fixing.\n- Wallet setup, unlock and restore keep their main button active, show an error under each field that needs fixing and submit with Enter.\n- Send keeps Review send active, shows an error under each field that needs fixing and submits with Enter.\n\n### Fixed\n\n- Private keys exported in Bitcoin's compressed format can now be imported and used in Send from a key.\n- A double-click on Review no longer confirms a send or a stake; Send from a key and Add wallet got small keyboard and screen reader fixes.\n- The Paste button on the wallet restore screen no longer overlaps the recovery phrase field.\n- Send from a key submits on Enter and says what went wrong after a failed attempt; Staking dialogs no longer lose keyboard focus.",
+  "sourceDigest": "f74811995c90d180e7e1908aa60345b4e72c592036785a8f5c8a6759f9342be4"
+}
