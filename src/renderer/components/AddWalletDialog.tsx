@@ -6,6 +6,7 @@ import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useKeyInspection } from '../lib/useKeyInspection'
 import { DelegationNotice } from './DelegationNotice'
 import { useOperation } from '../lib/useOperation'
+import { useFieldErrors } from '../lib/useFieldErrors'
 import { brand } from '../brand'
 import { resetWalletData, setWallets, useWallets } from '../lib/walletData'
 import { wallet } from '../lib/wallet'
@@ -26,6 +27,14 @@ const SUBTITLE: Record<Exclude<Mode, 'new'>, string> = {
   seed: 'Import a wallet from its recovery phrase — its seed is stored encrypted on this device',
   key: 'Import a single private key — one fixed address, stored encrypted on this device',
   watch: "Follow a wallet's balance without its keys",
+}
+
+const EMPTY: Record<Kind | 'seed' | 'key', string> = {
+  seed: 'Enter your recovery phrase.',
+  key: 'Enter a private key.',
+  descriptor: 'Enter a watch descriptor.',
+  xpub: 'Enter an account xpub.',
+  addresses: 'Enter at least one address.',
 }
 
 const STEP_TITLE = {
@@ -80,7 +89,11 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
   const operation = useOperation()
   const { busy } = operation
   const access = useSensitiveSession(mode === 'key' ? 'key-input' : 'seed-input', mode === 'seed' || mode === 'key')
-  const { inspection, keyAlgo, setKeyAlgo } = useKeyInspection(text, mode === 'key', access, setError)
+  const keys = useKeyInspection(text, mode === 'key', access)
+  const { inspection, keyAlgo, setKeyAlgo } = keys
+  const fields = useFieldErrors({ text: mode === 'new' ? null : text.trim() === '' ? EMPTY[mode === 'watch' ? kind : mode] : mode === 'key' ? keys.error : null })
+  const source = fields.field('text')
+  const edit = (value: string): void => { setText(value); setError(null) }
   const flow = useNewWallet(mode === 'new')
   const stepId = useId()
   const step = mode === 'new' ? flow.step : 'name'
@@ -91,15 +104,20 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
   }
   const changeMode = (value: Mode): void => {
     if (operation.pending.current) return
-    access.controller.stop('mode'); flow.reset('mode'); setText(''); setPassphrase(''); setError(null); setMode(value)
+    access.controller.stop('mode'); flow.reset('mode'); fields.reset(); setText(''); setPassphrase(''); setError(null); setMode(value)
   }
 
-  const ready = (mode === 'watch' || access.active) && text.trim().length > 0 && (mode !== 'key' || keyAlgo !== null)
   const add = async (): Promise<void> => {
-    if (mode === 'new' ? !flow.verify() : !ready || (mode !== 'watch' && !access.controller.ticket())) return
+    if (mode === 'new' ? !flow.verify() : (mode !== 'watch' && !access.controller.ticket()) || !fields.submit()) return
     if (!operation.start()) return
     setError(null)
     try {
+      const algo = mode === 'key' ? await keys.resolve() : null
+      if (!operation.current()) return
+      if (mode === 'key' && algo === null) {
+        fields.submit()
+        return
+      }
       const before = wallets.map((w) => w.id)
       const list =
         mode === 'new'
@@ -107,7 +125,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
           : mode === 'seed'
             ? await wallet.addSeedWallet(label, text, passphrase === '' ? undefined : passphrase)
             : mode === 'key'
-              ? await wallet.addKeyWallet(label, text, keyAlgo ?? undefined)
+              ? await wallet.addKeyWallet(label, text, algo ?? undefined)
               : await wallet.addWatchWallet(label, toInput(kind, text))
       if (!operation.current()) return
       setText(''); setPassphrase(''); access.controller.stop('completed')
@@ -141,7 +159,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
         </Button>
       )}
       {mode !== 'new' ? (
-        <Button type="submit" className="modal-action" disabled={busy || !ready}>
+        <Button type="submit" className="modal-action" disabled={busy || (mode !== 'watch' && !access.active)}>
           {busy ? 'Adding…' : 'Add wallet'}
         </Button>
       ) : step === 'confirm' ? (
@@ -188,8 +206,10 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
               label="Recovery phrase"
               mono
               rows={3}
+              required
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => edit(e.target.value)}
+              {...source}
               placeholder="word1 word2 … (12 or 24 words)"
               state={error !== null ? 'error' : 'default'}
               hint="The 12- or 24-word phrase of the wallet to import."
@@ -203,8 +223,10 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
               label="Private key"
               mono
               rows={3}
+              required
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => edit(e.target.value)}
+              {...source}
               onKeyDown={submitOnEnter}
               placeholder="WIF private key (e.g. from the node's dumpprivkey)"
               state={error !== null ? 'error' : 'default'}
@@ -238,13 +260,15 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <Segmented options={KINDS} value={kind} onChange={setKind} ariaLabel="Watch source type" />
+            <Segmented options={KINDS} value={kind} onChange={(value) => { fields.reset(); setKind(value) }} ariaLabel="Watch source type" />
             {kind === 'xpub' ? (
               <TextField
                 label="Account xpub"
                 mono
+                required
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => edit(e.target.value)}
+                {...source}
                 placeholder={PLACEHOLDER[kind]}
                 state={error !== null ? 'error' : 'default'}
                 hint={HELP[kind]}
@@ -254,8 +278,10 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
                 label={kind === 'descriptor' ? 'Watch descriptor' : 'Addresses'}
                 mono
                 rows={kind === 'descriptor' ? 4 : 6}
+                required
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => edit(e.target.value)}
+                {...source}
                 placeholder={PLACEHOLDER[kind]}
                 state={error !== null ? 'error' : 'default'}
                 hint={HELP[kind]}

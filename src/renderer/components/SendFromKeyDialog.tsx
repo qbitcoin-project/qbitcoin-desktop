@@ -6,7 +6,9 @@ import { SensitiveContent, secretInputProps } from './SensitiveContent'
 import { useSensitiveSession } from '../lib/useSensitiveSession'
 import { useKeyInspection } from '../lib/useKeyInspection'
 import { useOperation } from '../lib/useOperation'
-import { formatNative, parseNative } from '../lib/format'
+import { useFieldErrors } from '../lib/useFieldErrors'
+import { validateAmount } from '../lib/amountValidation'
+import { formatNative } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { useAssetLabel } from '../lib/walletData'
 import { Alert, AtomIcon, Button, Modal, Pill, Segmented, TextArea, TextField, repeatedClick, submitOnEnter } from '../ui'
@@ -25,7 +27,6 @@ import './SendFromKeyDialog.css'
 type Step = 'key' | 'form' | 'review' | 'done'
 
 const ALGO_LABEL: Record<AddressAlgo, string> = { ecdsa: 'ECDSA', schnorr: 'Schnorr', falcon512: 'Falcon-512' }
-const INVALID_AMOUNT = 'Enter a valid amount.'
 
 export function SendFromKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <SendFromKeyForm onClose={onClose} /> : null
@@ -50,7 +51,6 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   const [sendMax, setSendMax] = useState(false)
   const [preview, setPreview] = useState<SendPreview | null>(null)
   const [txid, setTxid] = useState<string | null>(null)
-  const amountRef = useRef<HTMLInputElement>(null)
   const doneId = useId()
 
   const cancelScan = (): void => {
@@ -62,17 +62,31 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   const access = useSensitiveSession('key-input', step === 'key', () => {
     if (keyStep.current) cancelScan()
   })
-  const { inspection, keyAlgo, setKeyAlgo } = useKeyInspection(wif, step === 'key', access, setError)
+  const keys = useKeyInspection(wif, step === 'key', access)
+  const { inspection, keyAlgo, setKeyAlgo } = keys
+  const keyFields = useFieldErrors({ key: wif.trim() === '' ? 'Enter a private key.' : keys.error })
+  const available = scanned === null ? null : BigInt(scanned.availableAtomic ?? scanned.balanceAtomic)
+  const amountCheck = validateAmount(amount, { available })
+  const formFields = useFieldErrors({
+    recipient: recipient.trim() === '' ? 'Enter a recipient address.' : null,
+    amount: sendMax ? null : amount.trim() === '' ? 'Enter an amount or use Max.' : amountCheck.error,
+  })
   useLayoutEffect(() => () => { cancelScan() }, [])
 
   // Materialize the key in main and read its balance. Nothing is stored.
   const proceed = async (): Promise<void> => {
     const ticket = access.controller.ticket()
-    if (keyAlgo === null || !ticket || !operation.start()) return
-    sweepId.current = ticket.sessionId
+    if (!ticket || !keyFields.submit() || !operation.start()) return
     setError(null)
     try {
-      const result = await wallet.sweepScan(wif, ticket.sessionId, keyAlgo)
+      const algo = await keys.resolve()
+      if (!operation.current() || !access.controller.current(ticket)) return
+      if (algo === null) {
+        keyFields.submit()
+        return
+      }
+      sweepId.current = ticket.sessionId
+      const result = await wallet.sweepScan(wif, ticket.sessionId, algo)
       if (!operation.current() || !access.controller.current(ticket)) {
         void wallet.sweepCancel(ticket.sessionId).catch(() => {})
         return
@@ -89,17 +103,8 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
   }
 
   const review = async (): Promise<void> => {
-    let atomic: string | undefined
-    if (!sendMax) {
-      try {
-        atomic = parseNative(amount).toString()
-      } catch {
-        setError(INVALID_AMOUNT)
-        amountRef.current?.focus()
-        return
-      }
-    }
-    if (!operation.start()) return
+    if (!formFields.submit() || !operation.start()) return
+    const atomic = sendMax ? undefined : amountCheck.atomic?.toString()
     setError(null)
     try {
       const result = await wallet.sweepBuild(recipient.trim(), atomic, sendMax)
@@ -142,7 +147,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
-  const emptyBalance = scanned !== null && BigInt(scanned.availableAtomic ?? scanned.balanceAtomic) === 0n
+  const emptyBalance = available === 0n
   const submit = (): void => {
     if (step === 'key') void proceed()
     else if (step === 'form') void review()
@@ -154,7 +159,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" className="sweep-action" onClick={close}>
           Cancel
         </Button>
-        <Button type="submit" className="sweep-action" disabled={busy || !access.active || keyAlgo === null}>
+        <Button type="submit" className="sweep-action" disabled={busy || !access.active}>
           {busy ? 'Scanning…' : 'Continue'}
         </Button>
       </>
@@ -163,7 +168,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" className="sweep-action" disabled={busy} onClick={close}>
           Cancel
         </Button>
-        <Button type="submit" className="sweep-action" disabled={busy || emptyBalance || recipient.trim() === '' || (!sendMax && amount.trim() === '')}>
+        <Button type="submit" className="sweep-action" disabled={busy || emptyBalance}>
           {busy ? 'Preparing…' : 'Review'}
         </Button>
       </>
@@ -202,8 +207,10 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
               label="Private key"
               mono
               rows={3}
+              required
               value={wif}
-              onChange={(e) => setWif(e.target.value)}
+              onChange={(e) => { setWif(e.target.value); setError(null) }}
+              {...keyFields.field('key')}
               onKeyDown={submitOnEnter}
               placeholder="WIF private key (e.g. from the node's dumpprivkey)"
               aria-label="Private key"
@@ -251,13 +258,14 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
               </Alert>
             ) : (
               <>
-                <TextField label="Send to" mono value={recipient} onChange={(e) => { setRecipient(e.target.value); setError(null) }} placeholder="Recipient address (e.g. your own wallet)" />
+                <TextField label="Send to" mono required value={recipient} onChange={(e) => { setRecipient(e.target.value); setError(null) }} {...formFields.field('recipient')} placeholder="Recipient address (e.g. your own wallet)" />
                 <div className="sweep-amount-row">
                   <div className="sweep-amount-field">
                     <TextField
-                      ref={amountRef}
                       label={`Amount (${asset})`}
                       mono
+                      required={!sendMax}
+                      {...formFields.field('amount')}
                       value={sendMax ? '' : amount}
                       disabled={sendMax}
                       onChange={(e) => {
@@ -266,10 +274,9 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
                         setError(null)
                       }}
                       placeholder={sendMax ? 'Entire balance (minus fee)' : '0.0'}
-                      state={error === INVALID_AMOUNT ? 'error' : 'default'}
                     />
                   </div>
-                  <Button variant={sendMax ? 'primary' : 'secondary'} className="sweep-max" disabled={busy} onClick={() => { setSendMax((m) => !m); setError(null) }}>
+                  <Button variant={sendMax ? 'primary' : 'secondary'} className="sweep-max" disabled={busy} onClick={() => { setSendMax((m) => !m); setError(null); formFields.clear('amount') }}>
                     {sendMax ? 'Max ✓' : 'Max'}
                   </Button>
                 </div>

@@ -57,6 +57,17 @@ describe('field error visibility', () => {
     expect(state.shown).toEqual([])
   })
 
+  it('drops an error that waited for the pointer when the field was edited again first', () => {
+    const { tracker, state } = setup()
+    tracker.press()
+    tracker.leave('name')
+    tracker.submit()
+    tracker.release()
+    tracker.edit('name')
+    vi.runAllTimers()
+    expect(state.shown).toEqual(['address'])
+  })
+
   it('waits for the pointer to be released before it shows an error on leave', () => {
     const { tracker, state } = setup()
     tracker.edit('name')

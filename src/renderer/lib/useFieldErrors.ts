@@ -21,6 +21,7 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
   let errors = initial
   let shown: ReadonlySet<K> = NONE
   let pressed = false
+  let changes = 0
   const edited = new Set<K>()
   const nodes = new Map<K, HTMLElement>()
   const refs = new Map<K, (node: HTMLElement | null) => void>()
@@ -63,19 +64,24 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
       return ref
     },
     edit: (name: K): void => {
+      changes++
       edited.add(name)
       hide(name)
     },
     // A blur error waits for the pointer to be released, so the layout does not move under a click.
+    // Whatever happens to the form in between cancels the wait.
     leave: (name: K): void => {
-      if (pressed) waiting.push(() => reveal(name))
+      const seen = changes
+      if (pressed) waiting.push(() => { if (seen === changes) reveal(name) })
       else reveal(name)
     },
     clear: (name: K): void => {
+      changes++
       edited.delete(name)
       hide(name)
     },
     submit: (): boolean => {
+      changes++
       silence()
       edited.clear()
       const invalid = (Object.keys(errors) as K[]).filter((name) => errors[name] !== null)
@@ -84,6 +90,7 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
       return invalid.length === 0
     },
     reset: (): void => {
+      changes++
       silence()
       edited.clear()
       put(NONE)

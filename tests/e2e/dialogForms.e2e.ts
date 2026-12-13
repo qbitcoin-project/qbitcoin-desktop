@@ -236,3 +236,69 @@ test('Touch ID setup asks for the wallet password before it calls the system', a
     expect(await enables()).toBe(2)
   } finally { await app.close() }
 })
+
+test('Add wallet names the empty field of each wallet type and keeps its button active', async () => {
+  const { app, page } = await launchWalletUi('accounts=1&secrets=1')
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('button', { name: 'Add wallet', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add wallet', exact: true })
+    const add = dialog.getByRole('button', { name: 'Add wallet', exact: true })
+    const type = (name: string) => dialog.getByRole('radio', { name, exact: true })
+
+    await type('Watch-only').click()
+    for (const [kind, label, text] of [['Descriptor', 'Watch descriptor', 'Enter a watch descriptor.'], ['Account xpub', 'Account xpub', 'Enter an account xpub.'], ['Addresses', 'Addresses', 'Enter at least one address.']] as const) {
+      await type(kind).click()
+      const field = dialog.getByRole('textbox', { name: label, exact: true })
+      await expect(field).toHaveAttribute('required', '')
+      // Another source starts clean.
+      await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(add).toBeEnabled()
+      await add.click()
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(field).toHaveAccessibleDescription(new RegExp(`Error: ${text.replace('.', '\\.')}$`))
+      await expect(field).toBeFocused()
+    }
+    expect(await calls(page, 'addWatchWallet')).toBe(0)
+    const addresses = dialog.getByRole('textbox', { name: 'Addresses', exact: true })
+    await addresses.fill('not-an-address')
+    await expect(addresses).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(dialog.getByText('Enter at least one address.')).toHaveCount(0)
+    await add.click()
+    // What only the wallet core can judge stays in the dialog's own error line.
+    await expect(dialog.getByRole('alert')).toHaveText('That is not a valid watch source.')
+    await expect(addresses).toHaveAttribute('aria-invalid', 'true')
+    expect(await calls(page, 'addWatchWallet')).toBe(1)
+    await addresses.fill('not-an-address-2')
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+
+    // A secret has no field before the privacy gate, so there is nothing to add yet.
+    await type('Recovery phrase').click()
+    await expect(add).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Enter recovery phrase', exact: true }).click()
+    const phrase = dialog.getByRole('textbox', { name: 'Recovery phrase', exact: true })
+    await expect(phrase).toHaveAttribute('required', '')
+    await expect(add).toBeEnabled()
+    await add.click()
+    await expect(phrase).toHaveAccessibleDescription('The 12- or 24-word phrase of the wallet to import. Error: Enter your recovery phrase.')
+    await expect(phrase).toBeFocused()
+    expect(await calls(page, 'addSeedWallet')).toBe(0)
+    await phrase.fill('one two three')
+    await expect(phrase).not.toHaveAttribute('aria-invalid', 'true')
+    await add.click()
+    await expect(dialog.getByRole('alert')).toHaveText('That is not a valid recovery phrase.')
+    expect(await calls(page, 'addSeedWallet')).toBe(1)
+
+    await type('Private key').click()
+    await expect(add).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Enter private key', exact: true }).click()
+    const key = dialog.getByRole('textbox', { name: 'Private key', exact: true })
+    await expect(add).toBeEnabled()
+    await key.fill('synthetic-foreign-key')
+    await add.click()
+    await expect(key).toHaveAccessibleDescription(/Error: This key belongs to another network\.$/)
+    await expect(key).toBeFocused()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    expect(await calls(page, 'addKeyWallet')).toBe(0)
+  } finally { await app.close() }
+})

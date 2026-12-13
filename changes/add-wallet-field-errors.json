@@ -1,0 +1,7 @@
+{
+  "id": "add-wallet-field-errors",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Add wallet and Send from a key keep their main button active and show an error under each field that needs fixing."
+}

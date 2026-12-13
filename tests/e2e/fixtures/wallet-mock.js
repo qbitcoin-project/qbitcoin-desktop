@@ -101,6 +101,8 @@ const methods = {
   nodeStatus: () => ({ url: '', reachable: false }),
   getSnapshot: () => null,
   listWallets: () => wallets,
+  addWatchWallet: () => { throw new Error('That is not a valid watch source.') },
+  addSeedWallet: () => { throw new Error('That is not a valid recovery phrase.') },
   renameWallet: async (id, label) => {
     if (query.has('rename-hold')) await new Promise((resolve) => { window.walletUiTest.releaseRename = resolve })
     if (query.has('rename-fail')) throw new Error('Test rename failure')
@@ -227,7 +229,10 @@ const methods = {
   },
   buildTokenSend: (tokenId, recipient, tokenAmountAtomic) => ({ tokenId, recipient, tokenAmountAtomic, feeAtomic: '1000', signature: 'ECDSA' }),
   maxSendable: () => ({ amountAtomic: '99999000', feeAtomic: '1000' }),
-  inspectKey: () => ({ candidates: ['ecdsa'], addresses: { ecdsa: address }, delegatePubkeyhash: 'synthetic-delegate-public-hash' }),
+  inspectKey: async (key) => {
+    if (key === 'synthetic-foreign-key') throw new Error('This key belongs to another network.')
+    return { candidates: ['ecdsa'], addresses: { ecdsa: address }, delegatePubkeyhash: 'synthetic-delegate-public-hash' }
+  },
   sweepScan: async () => {
     if (query.has('sweep-scan-hold')) await new Promise((resolve) => { window.walletUiTest.releaseScan = resolve })
     if (query.has('sweep-scan-fail')) throw new Error('Could not read the balance of this key.')
