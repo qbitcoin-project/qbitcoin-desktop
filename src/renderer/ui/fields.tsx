@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
-import { AlertIcon, EyeIcon, EyeOffIcon } from './icons'
+import { EyeIcon, EyeOffIcon } from './icons'
 
 export type FieldState = 'default' | 'error' | 'success'
 
@@ -31,13 +31,10 @@ function hasError(error: string | null | undefined): error is string {
 
 export function ErrorMessage({ text }: { text: string }) {
   return (
-    <>
-      <AlertIcon size={14} />
-      <span>
-        <span className="sr-only">Error: </span>
-        {text}
-      </span>
-    </>
+    <span>
+      <span className="sr-only">Error: </span>
+      {text}
+    </span>
   )
 }
 
