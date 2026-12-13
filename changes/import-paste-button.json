@@ -1,0 +1,7 @@
+{
+  "id": "import-paste-button",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "The Paste button on the wallet restore screen no longer overlaps the recovery phrase field."
+}
