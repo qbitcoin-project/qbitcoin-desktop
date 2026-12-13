@@ -1,4 +1,4 @@
-import { acceptPrivacy, captureProtected, focusedWindow, freshUserData } from './privacyHelpers'
+import { acceptPrivacy, captureProtected, captureReleaseVisible, focusedWindow, freshUserData } from './privacyHelpers'
 import { join } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
@@ -20,6 +20,7 @@ async function launchFresh(): Promise<{ app: ElectronApplication; page: Page }> 
 test('create a wallet, confirm the phrase, then lock and unlock', async () => {
   const { app, page } = await launchFresh()
   try {
+    const releaseVisible = await captureReleaseVisible(app)
     await page.getByRole('button', { name: 'Create a new wallet' }).click()
 
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
@@ -52,7 +53,7 @@ test('create a wallet, confirm the phrase, then lock and unlock', async () => {
     await expect(page.getByRole('heading', { name: 'Confirm your phrase' })).toBeVisible()
     await expect(page.getByTestId('privacy-continue')).toHaveCount(0)
     await expect(page.getByRole('timer')).toHaveCount(0)
-    await expect.poll(() => captureProtected(app)).not.toBe(true)
+    if (releaseVisible) await expect.poll(() => captureProtected(app)).not.toBe(true)
 
     // Fill each quizzed word using the index encoded in its aria-label ("Word N").
     const fields = page.locator('input[aria-label^="Word "]')

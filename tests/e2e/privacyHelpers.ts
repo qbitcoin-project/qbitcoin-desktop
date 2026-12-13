@@ -16,6 +16,21 @@ export async function captureProtected(app: ElectronApplication): Promise<boolea
   return app.evaluate(({ BrowserWindow }) => process.platform === 'linux' ? null : BrowserWindow.getAllWindows()[0]!.isContentProtected())
 }
 
+// Whether this OS and Electron report protection as off after it was turned off.
+// Where they keep reporting it as on, a release cannot be observed from here.
+// Call it right after launch: the probe window comes and goes.
+export async function captureReleaseVisible(app: ElectronApplication): Promise<boolean> {
+  return app.evaluate(({ BrowserWindow }) => {
+    if (process.platform === 'linux') return false
+    const probe = new BrowserWindow({ show: false })
+    try {
+      probe.setContentProtection(true)
+      probe.setContentProtection(false)
+      return !probe.isContentProtected()
+    } finally { probe.destroy() }
+  })
+}
+
 export function freshUserData(): string {
   const root = join(process.cwd(), 'test-results')
   mkdirSync(root, { recursive: true })

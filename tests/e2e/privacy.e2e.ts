@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { acceptPrivacy, captureProtected, focusApp, focusedWindow } from './privacyHelpers'
+import { acceptPrivacy, captureProtected, captureReleaseVisible, focusApp, focusedWindow } from './privacyHelpers'
 import { encodeWif } from '../../src/main/crypto'
 import type { PrivacyApi } from '../../src/shared/privacy'
 
@@ -71,9 +71,10 @@ async function attachLifecycle(app: ElectronApplication, page: Page) {
 test('fresh password on each reveal; native blur and OS lock remove DOM and AX words', async () => {
   const { app, page } = await launch()
   try {
+    const releaseVisible = await captureReleaseVisible(app)
     await importPrimary(page)
     // Ordinary screens stay capturable; protection covers only the reveal.
-    await expect.poll(() => captureProtected(app)).not.toBe(true)
+    if (releaseVisible) await expect.poll(() => captureProtected(app)).not.toBe(true)
     await openReveal(page)
     await page.getByLabel(/^(Wallet )?password$/i).fill(PASSWORD)
     await revealPhrase(page)
@@ -81,7 +82,7 @@ test('fresh password on each reveal; native blur and OS lock remove DOM and AX w
     if (await captureProtected(app) !== null) expect(await captureProtected(app)).toBe(true)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.emit('blur'))
     await hidden(page)
-    if (await captureProtected(app) !== null) await expect.poll(() => captureProtected(app)).toBe(false)
+    if (releaseVisible) await expect.poll(() => captureProtected(app)).toBe(false)
     await expect(page.getByLabel(/^(Wallet )?password$/i)).toHaveValue('')
     await hidden(page)
     await page.getByLabel(/^(Wallet )?password$/i).fill(PASSWORD)
