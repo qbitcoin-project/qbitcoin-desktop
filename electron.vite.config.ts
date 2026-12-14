@@ -6,12 +6,25 @@ import type { Plugin } from 'vite'
 import { PRODUCTION_CSP } from './src/shared/csp'
 import { parseChangelog } from './src/shared/changelog'
 import { version } from './package.json'
-import { loadBetaProfile } from './build/mac-beta.mjs'
+import { BuildSetupError, loadBetaProfile } from './build/mac-beta.mjs'
 
-const beta = process.env.WALLET_TEST_BUILD === '1' ? loadBetaProfile(__dirname) : null
+// The config loader prints the stack of whatever is thrown here and then removes
+// its temporary file, so a setup problem is thrown with its message as the stack.
+function stop(message: string): never {
+  throw Object.assign(new Error(message), { stack: message })
+}
+
+function betaProfile() {
+  try { return loadBetaProfile(__dirname) } catch (error) {
+    if (error instanceof BuildSetupError) stop(error.message)
+    throw error
+  }
+}
+
+const beta = process.env.WALLET_TEST_BUILD === '1' ? betaProfile() : null
 const probe = process.env.TOUCH_ID_PROTOTYPE === '1'
 const wallet = process.env.TOUCH_ID_WALLET === '1'
-if ((probe || wallet) && !beta || (probe && wallet)) throw new Error('Select one Touch ID mode through the macOS beta build script.')
+if ((probe || wallet) && !beta || (probe && wallet)) stop('Select one Touch ID mode through the macOS beta build script.')
 const betaDir = wallet ? 'dist/touch-id-wallet' : probe ? 'dist/touch-id-app' : 'dist/beta-app'
 const identity = beta?.identity
 if (wallet && identity) identity.dataDirName = identity.dataDirName.replace(/-test$/, '-touch-id-test')

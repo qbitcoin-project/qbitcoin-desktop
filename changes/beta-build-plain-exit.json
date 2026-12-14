@@ -1,0 +1,7 @@
+{
+  "id": "beta-build-plain-exit",
+  "scope": "shared",
+  "type": "internal",
+  "bump": "none",
+  "text": "End the test build with a plain message when it is not configured."
+}

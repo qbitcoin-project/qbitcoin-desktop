@@ -3,32 +3,45 @@ import { createHash } from 'node:crypto'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { loadBetaProfile, assertMacDistributionEnv } from './mac-beta.mjs'
+import { BuildSetupError, loadBetaProfile, assertMacDistributionEnv } from './mac-beta.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+function stop(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+function setup(step) {
+  try { return step() } catch (error) {
+    if (error instanceof BuildSetupError) stop(error.message)
+    throw error
+  }
+}
+
 const args = process.argv.slice(2)
 if (args.length !== 1 || !['--prepare-only', '--distribute'].includes(args[0])) {
-  throw new Error('Use --prepare-only (compile only) or --distribute (sign and notarize).')
+  stop('Use --prepare-only (compile only) or --distribute (sign and notarize).')
 }
 const distribute = args[0] === '--distribute'
-const beta = loadBetaProfile(root)
+const beta = setup(() => loadBetaProfile(root))
 const probe = process.env.TOUCH_ID_PROTOTYPE === '1'
 const wallet = process.env.TOUCH_ID_WALLET === '1'
-if (probe && wallet) throw new Error('Select one Touch ID beta mode.')
+if (probe && wallet) stop('Select one Touch ID beta mode.')
 if (wallet) {
   const { Vault } = await import('@qbtc/vault')
   if (typeof Vault.prototype.verifyPassword !== 'function' || typeof Vault.prototype.enrollDeviceKey !== 'function' || typeof Vault.prototype.unlockWithDeviceKey !== 'function') {
-    throw new Error('Install the pinned wallet dependencies with pnpm install --frozen-lockfile before building the Touch ID beta.')
+    stop('Install the pinned wallet dependencies with pnpm install --frozen-lockfile before building the Touch ID beta.')
   }
 }
 const probeTools = probe || wallet ? await import('./touch-id-probe.mjs') : null
 if (probeTools) {
   const identityPath = join(root, 'build/brand/touch-id-prototype.json')
-  if (wallet && !existsSync(identityPath)) throw new Error('This profile does not enable the Touch ID test wallet.')
+  if (wallet && !existsSync(identityPath)) stop('This profile does not enable the Touch ID test wallet.')
   if (existsSync(identityPath)) {
     const { appId } = JSON.parse(readFileSync(identityPath, 'utf8'))
     if (typeof appId !== 'string' || !/^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(appId)) {
-      throw new Error('Invalid Touch ID prototype appId in ' + identityPath)
+      stop('Invalid Touch ID prototype appId in ' + identityPath)
     }
     beta.config.appId = appId
   }
@@ -39,7 +52,7 @@ if (probeTools) {
   beta.config.extraMetadata.main = './' + dir + '/main/index.js'
   if (wallet) beta.config.extraMetadata.name = beta.config.extraMetadata.name.replace(/-test$/, '-touch-id-test')
 }
-if (distribute) assertMacDistributionEnv(process.env, process.platform)
+if (distribute) setup(() => assertMacDistributionEnv(process.env, process.platform))
 const output = resolve(root, beta.output)
 // A failed repeat must not leave an old completion marker beside partial files.
 if (distribute) rmSync(join(output, 'SHA256SUMS.txt'), { force: true })

@@ -63,6 +63,21 @@ describe.runIf(process.platform !== 'win32')('beta build CLI (stubbed subprocess
     expect(existsSync(join(root, 'calls.jsonl'))).toBe(false)
   })
 
+  it.each([
+    ['no test build config', ['--prepare-only'], 'electron-builder.beta.json', 'This brand has no test build: electron-builder.beta.json is missing.'],
+    ['no test build notes', ['--prepare-only'], 'releases/beta-notes.json', 'The test build has no release notes: releases/beta-notes.json is missing.'],
+    ['an unknown argument', ['--package'], null, 'Use --prepare-only (compile only) or --distribute (sign and notarize).'],
+    ['no notarization settings', ['--distribute'], null, process.platform === 'darwin'
+      ? 'Configure APPLE_KEYCHAIN_PROFILE or another complete notarization method. See docs/signing-macos.md.' : 'Signed macOS packaging must run on macOS.'],
+  ] as const)('ends with one plain line and starts nothing with %s', (_case, args, missing, message) => {
+    const { root, env } = fixture()
+    if (missing !== null) rmSync(join(root, missing))
+    const result = spawnSync(process.execPath, ['build/build-mac-beta.mjs', ...args], { cwd: root, env, encoding: 'utf8' })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toBe(message + '\n')
+    expect(existsSync(join(root, 'calls.jsonl'))).toBe(false)
+  })
+
   it('stages the isolated prototype entry points and manual in a separate output directory', () => {
     const { root, output, env } = fixture()
     writeFileSync(join(root, 'build/touch-id-probe.mjs'), 'export function buildProbe() {}')

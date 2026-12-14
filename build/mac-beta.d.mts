@@ -7,5 +7,6 @@ export interface BetaProfile {
   notes: ReleaseNotes
   output: string
 }
+export declare class BuildSetupError extends Error {}
 export declare function loadBetaProfile(root: string): BetaProfile
 export declare function assertMacDistributionEnv(env: Record<string, string | undefined>, platform: string): void
