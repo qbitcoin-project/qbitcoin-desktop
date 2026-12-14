@@ -10,7 +10,7 @@ import { addressFromPubkey, addressFromScripthash, addressFromXpub, decodeAddres
 import { DELEGATE_PROFILES } from '../brand/delegation'
 import { DelegationService } from '../wallet/DelegationService'
 import { DelegationMetaStore } from '../wallet/delegationStore'
-import { deriveStakingKey, fixedStakingOwners, type StakingOwner } from '../wallet/stakingKeys'
+import { deriveStakingKey, fixedStakingOwners, hasFixedStakingAddresses, type StakingOwner } from '../wallet/stakingKeys'
 import { SpendCoordinator } from '../wallet/SpendCoordinator'
 import { DEFAULT_NODES } from '../brand/nodes'
 import { PROFILE } from '../brand/profile'
@@ -1083,7 +1083,7 @@ export function createWalletCore(): WalletCore {
       reclaim: async (freezeTxid) => { const session = active; const svc = requireDowngrade(); return session.spending.run(() => svc.reclaim(freezeTxid)) },
     },
     staking: {
-      info: async () => active.staking?.info() ?? { enabled: false, network: NETWORK, fundingEnabled: false, minimumVerified: false, algorithms: [] },
+      info: async () => active.staking?.info() ?? { enabled: false, fixedAddresses: hasFixedStakingAddresses(), network: NETWORK, fundingEnabled: false, minimumVerified: false, algorithms: [] },
       list: () => requireStaking().list(), refresh: () => requireStaking().refresh(),
       buildFunding: (request) => requireStaking().buildFunding(request),
       buildWithdrawal: (request) => requireStaking().buildWithdrawal(request),

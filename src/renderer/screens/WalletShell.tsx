@@ -3,6 +3,7 @@ import type { AddressAlgo, TokenBalance } from '../../shared/protocol'
 import { brand } from '../brand'
 import { WalletSwitcher } from '../components/WalletSwitcher'
 import { wallet } from '../lib/wallet'
+import { rememberStakingInfo } from '../lib/fixedStakingAddresses'
 import { assetLabelFor } from '../lib/brandLabels'
 import { hydrateFromSnapshot, loadWallets, refreshAll, useActiveWallet, useBuildNetwork, useSummary } from '../lib/walletData'
 import { Alert, ActivityIcon, BoltIcon, CoinsIcon, InfoIcon, LockIcon, ReceiveIcon, RefreshIcon, SendIcon, SettingsIcon, Sidebar, StakingIcon, WalletIcon, type NavItem } from '../ui'
@@ -79,7 +80,7 @@ export function WalletShell({ collapsed = false }: { collapsed?: boolean }) {
   useEffect(() => {
     let alive = true
     setStakingEnabled(false); setStakingFunding(false)
-    void wallet.stakingInfo().then((info) => { if (alive) { setStakingEnabled(info.enabled); setStakingFunding(info.enabled && info.fundingEnabled) } }).catch(() => {})
+    void wallet.stakingInfo().then((info) => { rememberStakingInfo(info); if (alive) { setStakingEnabled(info.enabled); setStakingFunding(info.enabled && info.fundingEnabled) } }).catch(() => {})
     return () => { alive = false }
   }, [activeWalletId])
   useEffect(() => {

@@ -130,7 +130,7 @@ const methods = {
   listCoins: () => [coin, { ...coin, outpoint: 'bb:0', valueAtomic: '900000000', frozen: true },
     { ...coin, outpoint: 'cc:0', valueAtomic: '0', tokenId: token.id, tokenAmountAtomic: token.amountAtomic }, ...maturingCoins],
   getReceiveAddress: (algo = 'ecdsa') => algo === 'falcon512' ? 'falcon-test-address' : address,
-  stakingInfo: () => ({ enabled: query.has('staking'), network: query.has('staking-mainnet') ? 'mainnet' : 'testnet', fundingEnabled: query.has('staking') && !query.has('staking-disabled'),
+  stakingInfo: () => ({ enabled: query.has('staking'), fixedAddresses: !query.has('no-fixed-staking'), network: query.has('staking-mainnet') ? 'mainnet' : 'testnet', fundingEnabled: query.has('staking') && !query.has('staking-disabled'),
     minimumAtomic: '100000', minimumVerified: !query.has('staking-unverified'), commission: query.get('staking-commission') ?? undefined, algorithms: ['ecdsa', 'falcon512'], serviceLabel: 'Test service',
     notice: query.has('staking-disabled') ? 'Funding is disabled until service settings have been verified.' : undefined }),
   stakingList: () => { if (window.walletUiTest.stakingLoadError) throw new Error('Temporary staking read failure'); return stakingSnapshot() },

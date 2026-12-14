@@ -12,6 +12,7 @@ import { brand } from '../brand'
 import { AddWalletDialog } from '../components/AddWalletDialog'
 import { setAdvancedMode, useAdvancedMode } from '../lib/prefs'
 import { wallet } from '../lib/wallet'
+import { useFixedStakingAddresses } from '../lib/fixedStakingAddresses'
 import { networkLabel, nodeDotColor, nodeSyncPercent, pollNode, probeNode, resetWalletData, setContacts as cacheSetContacts, setWallets, useActiveWallet, useAddressPlaceholder, useContacts, useNodeStatus, useWallets, type NodeStatusSnapshot } from '../lib/walletData'
 import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, SegmentedButtons, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
 import './Settings.css'
@@ -557,6 +558,7 @@ function WalletBackupCard() {
 function BackupCard({ active }: { active: WalletInfo }) {
   const [revealOpen, setRevealOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const fixedStaking = useFixedStakingAddresses()
   const isKey = active.kind === 'key'
   return (
     <SectionCard title="Wallet backup">
@@ -569,7 +571,7 @@ function BackupCard({ active }: { active: WalletInfo }) {
         action={<Button variant="secondary" size="sm" onClick={() => setRevealOpen(true)}>Reveal</Button>} />}
       {!isKey && <Row title={active.kind === 'watch' ? 'Export public data' : 'Export watch descriptor'}
         detail={active.kind === 'watch' ? 'This wallet has no private keys. Public data restores watch-only access.'
-          : 'Public data follows the exported addresses. It cannot restore spending access or fixed HD staking addresses.'}
+          : `Public data follows the exported addresses. It cannot restore spending access${fixedStaking ? ' or fixed HD staking addresses' : ''}.`}
         action={<Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>Export</Button>} />}
       {revealOpen && active.kind !== 'watch' && <RevealBackupDialog active={active} onClose={() => setRevealOpen(false)} />}
       {exportOpen && <ExportPublicDialog active={active} onClose={() => setExportOpen(false)} />}
@@ -723,6 +725,7 @@ function ExportPublicDialog({ active, onClose }: { active: WalletInfo; onClose: 
   const [data, setData] = useState<WalletPublicData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const fixedStaking = useFixedStakingAddresses()
   const generation = useRef(0)
   useEffect(() => {
     const current = ++generation.current
@@ -749,7 +752,7 @@ function ExportPublicDialog({ active, onClose }: { active: WalletInfo; onClose: 
       <Button variant="secondary" style={{ flex: 1 }} onClick={onClose}>Close</Button>
       <Button style={{ flex: 1 }} disabled={!data} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy'}</Button>
     </>}>
-    <p className="field-hint">Public data restores watch-only access, not spending access. Public descriptors do not include fixed HD staking addresses.</p>
+    <p className="field-hint">Public data restores watch-only access, not spending access.{fixedStaking && ' Public descriptors do not include fixed HD staking addresses.'}</p>
     {data && <>
       <p className="field-hint">Network: {data.network}. Import through Add wallet → {addresses ? 'Addresses' : 'Descriptor'}.</p>
       <TextArea mono readOnly rows={5} value={data.text} aria-label={addresses ? 'Watch addresses' : 'Watch descriptor'} />

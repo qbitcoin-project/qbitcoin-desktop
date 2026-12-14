@@ -10,6 +10,7 @@ import { useFieldErrors } from '../lib/useFieldErrors'
 import { brand } from '../brand'
 import { resetWalletData, setWallets, useWallets } from '../lib/walletData'
 import { wallet } from '../lib/wallet'
+import { useFixedStakingAddresses } from '../lib/fixedStakingAddresses'
 import { Alert, AtomIcon, Button, Modal, PasswordField, Pill, Segmented, TextArea, TextField, submitOnEnter } from '../ui'
 import './AddWalletDialog.css'
 
@@ -58,7 +59,7 @@ const PLACEHOLDER: Record<Kind, string> = {
 }
 
 const HELP: Record<Kind, string> = {
-  descriptor: 'Follows ordinary classical and Falcon branches. Fixed HD staking addresses are not included.',
+  descriptor: 'Follows ordinary classical and Falcon branches.',
   xpub: 'An account-level xpub — follows the classical branch only.',
   addresses: 'Watches exactly the addresses you paste, one per line.',
 }
@@ -80,6 +81,7 @@ export function AddWalletDialog({ open, onClose }: { open: boolean; onClose: () 
 
 function AddWalletForm({ onClose }: { onClose: () => void }) {
   const wallets = useWallets()
+  const fixedStaking = useFixedStakingAddresses()
   const [mode, setMode] = useState<Mode>('new')
   const [kind, setKind] = useState<Kind>('descriptor')
   const [label, setLabel] = useState('')
@@ -284,7 +286,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
                 {...source}
                 placeholder={PLACEHOLDER[kind]}
                 state={error !== null ? 'error' : 'default'}
-                hint={HELP[kind]}
+                hint={kind === 'descriptor' && fixedStaking ? `${HELP.descriptor} Fixed HD staking addresses are not included.` : HELP[kind]}
               />
             )}
           </>

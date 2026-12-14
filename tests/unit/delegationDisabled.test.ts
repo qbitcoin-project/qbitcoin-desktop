@@ -31,6 +31,6 @@ describe('a build without delegated keys', () => {
 
   it('keeps Staking hidden', async () => {
     const f = stakingFixture({ profiles: [] })
-    expect(await f.service.info()).toMatchObject({ enabled: false, fundingEnabled: false })
+    expect(await f.service.info()).toMatchObject({ enabled: false, fundingEnabled: false, fixedAddresses: false })
   })
 })

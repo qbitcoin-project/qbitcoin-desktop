@@ -13,7 +13,7 @@ import { withMaturity } from './maturity'
 import type { GatheredUtxo } from './spendable'
 import { toCryptoTransaction, type SignedTx } from './signTx'
 import { SpendCoordinator } from './SpendCoordinator'
-import { stakingDerivation, type StakingOwner } from './stakingKeys'
+import { hasFixedStakingAddresses, stakingDerivation, type StakingOwner } from './stakingKeys'
 import { buildStakingFunding, buildStakingWithdrawal, delegatedInputBytes, signStakingWithdrawal, stakingDraftBytes, STAKING_MAX_TX_BYTES, withdrawalParts } from './stakingTransactions'
 import { buildWithChange } from './buildWithChange'
 import { feeForBytes } from './txSize'
@@ -186,7 +186,7 @@ export class DelegationService {
     // Without a service on this network only an imported delegated key has
     // staking coins to observe and withdraw; an ordinary key has nothing here.
     const enabled = owners.length > 0 && (exact !== undefined || profiles.length > 0)
-    return { enabled, network: this.deps.network, algorithms: [...new Set(owners.map((o) => o.algo).filter((a): a is StakingAlgo => a !== 'schnorr'))],
+    return { enabled, fixedAddresses: hasFixedStakingAddresses(), network: this.deps.network, algorithms: [...new Set(owners.map((o) => o.algo).filter((a): a is StakingAlgo => a !== 'schnorr'))],
       fundingEnabled: enabled && exact === undefined && profile?.fundingEnabled === true,
       minimumVerified: profile?.minimumVerified ?? false, minimumAtomic: profile?.minimumAtomic,
       serviceLabel: profile?.label, commission: profile?.commission, maturitySeconds: STAKE_MATURITY[this.deps.network],

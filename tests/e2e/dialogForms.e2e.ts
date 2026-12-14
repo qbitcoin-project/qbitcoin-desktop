@@ -302,3 +302,29 @@ test('Add wallet names the empty field of each wallet type and keeps its button 
     expect(await calls(page, 'addKeyWallet')).toBe(0)
   } finally { await app.close() }
 })
+
+test('fixed HD staking addresses are mentioned only where the brand derives them', async () => {
+  for (const [query, mentioned] of [['accounts=1&secrets=1', true], ['accounts=1&secrets=1&no-fixed-staking', false]] as const) {
+    const { app, page } = await launchWalletUi(query)
+    try {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      const count = mentioned ? 1 : 0
+      await expect(page.getByText('Public data follows the exported addresses. It cannot restore spending access' + (mentioned ? ' or fixed HD staking addresses.' : '.'), { exact: true })).toBeVisible()
+
+      await page.getByRole('button', { name: 'Export', exact: true }).click()
+      const data = page.getByRole('dialog', { name: 'Watch descriptor', exact: true })
+      await expect(data.getByText('Public data restores watch-only access, not spending access.')).toBeVisible()
+      await expect(data.getByText('Public descriptors do not include fixed HD staking addresses.')).toHaveCount(count)
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'Add wallet', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Add wallet', exact: true })
+      await dialog.getByRole('radio', { name: 'Watch-only', exact: true }).click()
+      await dialog.getByRole('radio', { name: 'Descriptor', exact: true }).click()
+      await expect(dialog.getByText('Follows ordinary classical and Falcon branches.')).toBeVisible()
+      await expect(dialog.getByText('Fixed HD staking addresses are not included.')).toHaveCount(count)
+      // The Settings row behind the dialog and the hint in it.
+      await expect(page.getByText(/fixed HD staking/i)).toHaveCount(count * 2)
+    } finally { await app.close() }
+  }
+})

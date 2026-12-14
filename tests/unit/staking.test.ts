@@ -584,7 +584,7 @@ describe('journal validation and delegated-key return tracking', () => {
 describe('staking availability without a configured service', () => {
   it('keeps Staking hidden for an ordinary imported key', async () => {
     const f = stakingFixture({ profiles: [] })
-    expect(await f.service.info()).toMatchObject({ enabled: false, fundingEnabled: false })
+    expect(await f.service.info()).toMatchObject({ enabled: false, fundingEnabled: false, fixedAddresses: true })
   })
 
   it('keeps Staking available to an imported delegated key so it can withdraw', async () => {

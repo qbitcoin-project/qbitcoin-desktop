@@ -1,0 +1,7 @@
+{
+  "id": "fixed-staking-address-wording",
+  "scope": "shared",
+  "type": "internal",
+  "bump": "none",
+  "text": "Mention fixed HD staking addresses in public export texts only where the brand derives them."
+}

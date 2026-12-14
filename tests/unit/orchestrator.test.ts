@@ -185,7 +185,7 @@ describe('VaultOrchestrator', () => {
   it('gates every staking route on unlock and validates public request fields before calling the service', async () => {
     const called: string[] = []
     const never = async (): Promise<never> => { throw new Error('Unexpected request') }
-    const staking: StakingOps = { info: async () => { called.push('info'); return { enabled: false, fundingEnabled: false, minimumVerified: false, network: 'testnet', algorithms: [] } },
+    const staking: StakingOps = { info: async () => { called.push('info'); return { enabled: false, fixedAddresses: false, fundingEnabled: false, minimumVerified: false, network: 'testnet', algorithms: [] } },
       list: async () => { called.push('list'); return { addresses: [], operations: [] } }, refresh: never, buildFunding: never, buildWithdrawal: never,
       confirm: async (id) => { called.push(id); return { operationId: id, state: 'pending' } }, retry: never, buildRecovery: never, setAutoRetry: never }
     const { orch, vault } = make(staking)

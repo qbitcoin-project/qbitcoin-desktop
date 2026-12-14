@@ -6,6 +6,8 @@ export interface StakingInfo {
   readonly enabled: boolean
   readonly network: 'mainnet' | 'testnet'
   readonly fundingEnabled: boolean
+  /** The brand derives fixed HD staking addresses, which public exports leave out. */
+  readonly fixedAddresses: boolean
   readonly serviceLabel?: string
   readonly minimumAtomic?: string
   readonly minimumVerified: boolean
