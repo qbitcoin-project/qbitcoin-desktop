@@ -23,6 +23,8 @@ export interface WalletVault {
 export class AddressService {
   private meta: WalletMeta | null = null
   private readonly selectedChange = new Map<'ecdsa' | 'falcon512', number>()
+  private changeAddresses = { ecdsa: new Map<number, string>(), falcon512: new Map<number, string>() }
+  private readonly settledChange = new Map<'ecdsa' | 'falcon512', number>()
 
   constructor(
     private readonly vault: WalletVault,
@@ -34,6 +36,8 @@ export class AddressService {
     this.vault.on((event) => {
       if (event.type === 'locked' || event.type === 'destroyed' || event.type === 'created') {
         this.meta = null
+        this.changeAddresses = { ecdsa: new Map(), falcon512: new Map() }
+        this.settledChange.clear()
       }
     })
   }
@@ -106,39 +110,59 @@ export class AddressService {
   private async recoverableChange(algo: 'ecdsa' | 'falcon512'): Promise<string> {
     const policy = this.allocation!
     const reserved = await policy.reserved()
-    const master = await this.vault.getMasterKey()
+    const cur = await this.activeIndices()
+    const floor = algo === 'falcon512' ? cur.pqChangeIndex : cur.changeIndex
+    let index = this.settledChange.get(algo) ?? 0
+    let settled = true
     let inactive = 0
-    for (let index = 0; index < 1000; index++) {
+    while (index < MAX_CHANGE_SCAN) {
       policy.check()
-      const opts = { account: this.account, chain: 1 as const, index, network: this.network }
-      const address = await (algo === 'falcon512' ? deriveFalconAddress(master, opts) : deriveClassicalAddress(master, opts))
-      const info = await policy.lookup.getAddressInfo(address)
+      const start = index
+      const size = Math.max(1, Math.min(Math.max(0, floor - start) + GAP_LIMIT_CHANGE - inactive, MAX_CHANGE_SCAN - start))
+      const batch = await Promise.all(Array.from({ length: size }, async (_, offset) => {
+        const address = await this.changeAt(algo, start + offset)
+        return { address, info: await policy.lookup.getAddressInfo(address) }
+      }))
       policy.check()
-      // Mempool history can disappear without ever confirming. It reserves the
-      // address, but cannot extend the gap that a fresh seed restore can bridge.
-      if (info.chain.fundedTxCount > 0 || info.chain.spentTxCount > 0) { inactive = 0; continue }
-      if (!isActive(info) && !reserved.has(address)) {
-        this.selectedChange.set(algo, index)
-        return address
+      for (const { address, info } of batch) {
+        if (info.chain.fundedTxCount > 0 || info.chain.spentTxCount > 0) {
+          inactive = 0
+          if (settled) this.settledChange.set(algo, index + 1)
+        } else {
+          settled = false
+          if (!isActive(info) && !reserved.has(address)) {
+            this.selectedChange.set(algo, index)
+            return address
+          }
+          if (++inactive >= GAP_LIMIT_CHANGE) throw new Error(CHANGE_RANGE_FULL)
+        }
+        index += 1
       }
-      if (++inactive >= GAP_LIMIT_CHANGE) break
     }
-    throw new Error('Pending transactions occupy the recoverable change-address range. Resolve their status before creating another transaction.')
+    throw new Error(CHANGE_RANGE_FULL)
   }
 
   async recordChangeAddress(algo: 'ecdsa' | 'falcon512', expected: string): Promise<void> {
-    const master = await this.vault.getMasterKey()
-    for (let index = 0; index < 1000; index++) {
+    for (let index = 0; index < MAX_CHANGE_SCAN; index++) {
       this.allocation?.check()
-      const opts = { account: this.account, chain: 1 as const, index, network: this.network }
-      const address = await (algo === 'falcon512' ? deriveFalconAddress(master, opts) : deriveClassicalAddress(master, opts))
-      if (address !== expected) continue
+      if (await this.changeAt(algo, index) !== expected) continue
       const cur = await this.activeIndices()
       const field = algo === 'falcon512' ? 'pqChangeIndex' : 'changeIndex'
       if (cur[field] < index + 1) await this.saveActiveIndices({ ...cur, [field]: index + 1 })
       return
     }
     throw new Error('The saved change address is outside the supported recovery range.')
+  }
+
+  private async changeAt(algo: 'ecdsa' | 'falcon512', index: number): Promise<string> {
+    const known = this.changeAddresses[algo]
+    const cached = known.get(index)
+    if (cached !== undefined) return cached
+    const master = await this.vault.getMasterKey()
+    const opts = { account: this.account, chain: 1 as const, index, network: this.network }
+    const address = await (algo === 'falcon512' ? deriveFalconAddress(master, opts) : deriveClassicalAddress(master, opts))
+    known.set(index, address)
+    return address
   }
 
   private async deriveAt(chain: 0 | 1, index: number): Promise<string> {
@@ -175,6 +199,9 @@ export class AddressService {
     this.meta = next
   }
 }
+
+const MAX_CHANGE_SCAN = 1000
+const CHANGE_RANGE_FULL = 'Pending transactions occupy the recoverable change-address range. Resolve their status before creating another transaction.'
 
 // An HD wallet derives exactly two branches — classical (ECDSA) and PQ
 // (Falcon-512). There is no Schnorr derivation path: Schnorr exists only on

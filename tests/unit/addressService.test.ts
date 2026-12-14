@@ -115,3 +115,111 @@ it.each(['ecdsa', 'falcon512'] as const)('fills %s holes and refuses to issue be
   expect(reserved.has(next)).toBe(false)
   expect(fromSeed.some((a) => a.address === next)).toBe(true)
 })
+
+describe('change allocation lookups', () => {
+  const GAP = 6
+  type Algo = 'ecdsa' | 'falcon512'
+
+  async function setup(algo: Algo, floor = 0) {
+    const { deriveClassicalAddress, deriveFalconAddress } = await import('../../src/main/wallet/addresses')
+    const { ZERO_STATS } = await import('../fixtures/staking')
+    const derived = new Map<number, string>()
+    const at = async (index: number) => {
+      if (!derived.has(index)) derived.set(index, await (algo === 'ecdsa' ? deriveClassicalAddress : deriveFalconAddress)(MASTER, { account: 0, chain: 1, index, network: 'testnet' }))
+      return derived.get(index)!
+    }
+    let blob: string | null = JSON.stringify({ version: 2, schemes: { [activeScheme().id]: { receiveIndex: 0, changeIndex: floor, pqReceiveIndex: 0, pqChangeIndex: floor } } })
+    const meta = new WalletMetaStore({ read: async () => blob, write: async (s) => { blob = s } }, { openData: async (s) => s, sealData: async (s) => s })
+    const state = { used: new Set<string>(), mempool: new Set<string>(), reserved: new Set<string>(), asked: [] as string[], keys: 0, check: () => {} }
+    const listeners: ((event: { type: string }) => void)[] = []
+    const vault: WalletVault = { getMasterKey: async () => { state.keys++; return MASTER }, on: (l) => { listeners.push(l); return () => {} } }
+    const info = (address: string) => ({ address, chain: { ...ZERO_STATS, fundedTxCount: state.used.has(address) ? 1 : 0 }, mempool: { ...ZERO_STATS, fundedTxCount: state.mempool.has(address) ? 1 : 0 }, tokens: {} })
+    const lookup = { getAddressInfo: async (address: string) => { state.asked.push(address); return info(address) } }
+    const service = new AddressService(vault, meta, 'testnet', 0, { lookup, reserved: async () => state.reserved, check: () => state.check() })
+    const next = () => algo === 'ecdsa' ? service.getChangeAddress() : service.getPqChangeAddress()
+    // The rule the allocation must keep: one address at a time from index 0.
+    const expected = async (): Promise<string | null> => {
+      let inactive = 0
+      for (let index = 0; index < 1000; index++) {
+        const address = await at(index)
+        if (state.used.has(address)) { inactive = 0; continue }
+        if (!state.mempool.has(address) && !state.reserved.has(address)) return address
+        if (++inactive >= GAP) return null
+      }
+      return null
+    }
+    return { service, state, at, next, expected, lock: () => listeners.forEach((l) => l({ type: 'locked' })) }
+  }
+
+  it('chooses the address a one-by-one scan would choose, whatever the stored index', async () => {
+    let seed = 7
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    for (let round = 0; round < 40; round++) {
+      const w = await setup('ecdsa', Math.floor(random() * 30))
+      const usedUpTo = Math.floor(random() * 25)
+      for (let index = 0; index < 40; index++) {
+        const address = await w.at(index)
+        const roll = random()
+        if (index < usedUpTo ? roll < 0.85 : roll < 0.1) w.state.used.add(address)
+        else if (roll > 0.8) w.state.mempool.add(address)
+        else if (roll > 0.65) w.state.reserved.add(address)
+      }
+      for (let call = 0; call < 2; call++) {
+        const want = await w.expected()
+        if (want === null) await expect(w.next()).rejects.toThrow(/recoverable/)
+        else expect(await w.next()).toBe(want)
+        if (want !== null) w.state.used.add(want)
+      }
+    }
+  })
+
+  it.each(['ecdsa', 'falcon512'] as const)('asks about confirmed %s addresses and derives them once per unlock', async (algo) => {
+    const used = 20
+    const w = await setup(algo, used)
+    for (let index = 0; index < used; index++) w.state.used.add(await w.at(index))
+    const first = await w.next()
+    expect(first).toBe(await w.at(used))
+    expect(w.state.asked).toHaveLength(used + GAP)
+    const keys = w.state.keys
+
+    w.state.asked.length = 0
+    expect(await w.next()).toBe(first)
+    expect(w.state.asked).toHaveLength(GAP)
+    expect(w.state.asked.some((address) => w.state.used.has(address))).toBe(false)
+    await w.service.recordChangeAddress(algo, first)
+    expect(w.state.keys).toBe(keys)
+
+    w.lock()
+    w.state.asked.length = 0
+    expect(await w.next()).toBe(first)
+    expect(w.state.asked).toHaveLength(used + 1 + GAP)
+    expect(w.state.keys).toBeGreaterThan(keys)
+  })
+
+  it('still fills a hole below the addresses it has already seen confirmed', async () => {
+    const w = await setup('ecdsa', 4)
+    for (const index of [0, 1, 3]) w.state.used.add(await w.at(index))
+    expect(await w.next()).toBe(await w.at(2))
+    w.state.reserved.add(await w.at(2))
+    expect(await w.next()).toBe(await w.at(4))
+    w.state.reserved.clear()
+    expect(await w.next()).toBe(await w.at(2))
+  })
+
+  it('counts a pending run that crosses two lookup windows as one gap', async () => {
+    const w = await setup('ecdsa')
+    w.state.used.add(await w.at(2))
+    for (const index of [0, 1, 3, 4, 5, 6, 7, 8]) w.state.mempool.add(await w.at(index))
+    await expect(w.next()).rejects.toThrow(/recoverable/)
+    expect(w.state.asked).toHaveLength(9)
+    w.state.mempool.delete(await w.at(8))
+    expect(await w.next()).toBe(await w.at(8))
+  })
+
+  it('stops when the spending gate closes during the lookups', async () => {
+    const w = await setup('ecdsa')
+    let calls = 0
+    w.state.check = () => { if (++calls > 1) throw new Error('Wallet is locked.') }
+    await expect(w.next()).rejects.toThrow('Wallet is locked.')
+  })
+})

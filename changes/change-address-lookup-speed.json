@@ -1,0 +1,7 @@
+{
+  "id": "change-address-lookup-speed",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "Review send no longer slows down in wallets with a long history."
+}
