@@ -1,3 +1,4 @@
+import { refusedAs } from './inputErrors'
 import type { ChainTx, Outspend } from '@qbtc/chain'
 import {
   btcAddressFromScriptPubKey,
@@ -254,7 +255,7 @@ export class DowngradeService {
 
   /** Create, sign and broadcast the freeze transaction. */
   async convert(amountAtomic: bigint, btcAddress: string): Promise<{ txid: string }> {
-    const spk = decodeBtcAddress(btcAddress, this.params.btcNetwork).scriptPubKey
+    const spk = refusedAs('address', 'That is not a valid address.', () => decodeBtcAddress(btcAddress, this.params.btcNetwork)).scriptPubKey
     const utxos = await this.wallet.spendable()
     const draft = await this.buildFreezeDraft(utxos, amountAtomic)
     const input0 = draft.unsigned.inputs[0]

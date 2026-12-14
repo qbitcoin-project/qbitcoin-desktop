@@ -238,9 +238,10 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
       else setPreview(await wallet.buildSend(to, maxMode ? '0' : value, outpoints, maxMode || undefined))
       setStage('review')
     } catch (e) {
-      setError((e as Error).message)
-      setStage(e instanceof Error && e.name === 'SendUncertainError' ? 'failed' : 'form')
+      const uncertain = e instanceof Error && e.name === 'SendUncertainError'
+      setStage(uncertain ? 'failed' : 'form')
       setRecovery('retry')
+      if (uncertain || !fields.report(e, { recipient: 'recipient' })) setError((e as Error).message)
     }
   }
 

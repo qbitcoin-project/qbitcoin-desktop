@@ -6,6 +6,7 @@ export function unwrapResponse<T>(response: WalletResponse<T>): T {
   const error = new Error(response.error.message)
   error.name = response.error.name
   if (response.error.retryAfterMs !== undefined) Object.assign(error, { retryAfterMs: response.error.retryAfterMs })
+  if (response.error.field !== undefined) Object.assign(error, { field: response.error.field })
   throw error
 }
 

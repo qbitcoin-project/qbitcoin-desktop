@@ -75,7 +75,18 @@ test('Enter submits a dialog form, and an incomplete form says what is missing',
 
     await address.fill('not-an-address')
     await address.press('Enter')
-    await expect(contact.getByRole('alert')).toHaveText('That address is not valid.')
+    // What the main process refuses is shown under the field it names.
+    await expect(address).toHaveAccessibleDescription('Error: That does not look like a valid address.')
+    await expect(address).toBeFocused()
+    await expect(contact.getByRole('alert')).toHaveCount(0)
+    // A failure that names no field stays above the buttons.
+    await who.fill('unsaved')
+    await address.fill('alice-test-address')
+    await address.press('Enter')
+    await expect(contact.getByRole('alert')).toHaveText('Could not save the contact.')
+    await who.fill('Alice')
+    await address.fill('not-an-address')
+    await address.press('Enter')
     await expect(address).toHaveAttribute('aria-invalid', 'true')
     await address.fill('alice-test-address')
     await expect(address).not.toHaveAttribute('aria-invalid', 'true')

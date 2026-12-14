@@ -112,7 +112,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
       setPreview(result)
       setStep('review')
     } catch (e) {
-      if (operation.current()) setError((e as Error).message)
+      if (operation.current() && !formFields.report(e, { recipient: 'recipient' })) setError((e as Error).message)
     } finally {
       operation.finish()
     }

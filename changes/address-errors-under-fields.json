@@ -1,0 +1,7 @@
+{
+  "id": "address-errors-under-fields",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "An invalid address is now reported under its field instead of above the button."
+}

@@ -2,6 +2,7 @@
 // (which owns the Vault). Security boundary: the master seed and BIP-32 key
 // never cross it. Explicit re-authenticated backup requests can return mnemonic,
 // passphrase or WIF; other replies contain only public data and signing results.
+import { inputField, type InputField } from './fieldError'
 import type { StakingFundingRequest, StakingWithdrawalRequest, StakingInfo, StakingPreview, StakingResult, StakingSnapshot } from './staking'
 export const WALLET_CHANNEL = 'wallet:request' as const
 
@@ -560,6 +561,7 @@ export interface SerializedError {
   readonly name: string
   readonly message: string
   readonly retryAfterMs?: number
+  readonly field?: InputField
 }
 
 export type WalletResponse<T> =
@@ -728,5 +730,6 @@ export function fail(err: unknown): WalletResponse<never> {
   const e = err instanceof Error ? err : new Error(String(err))
   const retry = (e as Error & { retryAfterMs?: unknown }).retryAfterMs
   const retryAfterMs = typeof retry === 'number' && Number.isFinite(retry) && retry >= 0 ? retry : undefined
-  return { ok: false, error: { name: e.name, message: e.message, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) } }
+  const field = inputField(e)
+  return { ok: false, error: { name: e.name, message: e.message, ...(retryAfterMs === undefined ? {} : { retryAfterMs }), ...(field === undefined ? {} : { field }) } }
 }

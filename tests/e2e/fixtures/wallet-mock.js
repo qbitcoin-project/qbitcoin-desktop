@@ -2,6 +2,10 @@
 const query = new URLSearchParams(window.location.search)
 const address = 'classical-test-address'
 const coin = { outpoint: 'aa:0', address, valueAtomic: '100000000', confirmations: 10, algo: 'ecdsa', frozen: false }
+// What the main process sends when it refuses one typed value.
+const refused = (field, message) => Object.assign(new Error(message), { name: 'FieldInputError', field })
+// Passes the form's own shape check; only the main process can refuse it.
+const REFUSED_SOURCE_ADDRESS = 'bc1qqqqqqqqqqqq'
 const token = { id: 'token-test', name: 'Test Token', symbol: 'TOK', decimals: 2, amountAtomic: '500' }
 const maturesAt = Math.floor(Date.now() / 1000) + 3600
 const maturingCoins = query.has('maturity') ? [
@@ -122,7 +126,8 @@ const methods = {
   setCoinLabel: () => {},
   listContacts: () => contacts.map((contact) => ({ ...contact })),
   addContact: (name, contactAddress) => {
-    if (contactAddress === 'not-an-address') throw new Error('That address is not valid.')
+    if (name === 'unsaved') throw new Error('Could not save the contact.')
+    if (contactAddress === 'not-an-address') throw refused('address', 'That does not look like a valid address.')
     contacts.push({ name, address: contactAddress })
     return contacts.map((contact) => ({ ...contact }))
   },
@@ -209,12 +214,24 @@ const methods = {
     }
   },
   upgradePlan: (request) => ({ sendValueSat: request.mode === 'all' ? '99999000' : request.amountSat, feeSat: '1000', changeValueSat: '0', feeRate: 1, foldedChange: false }),
-  upgradeConvert: () => { throw new Error('Nothing to convert: no BTC available on the staging address.') },
+  upgradeConvert: (_request, destination) => {
+    if (destination === 'not-an-address') throw refused('recipient', 'Enter a valid address of this chain to receive the credit.')
+    throw new Error('Nothing to convert: no BTC available on the staging address.')
+  },
+  upgradeReturn: (destination) => {
+    if (destination === REFUSED_SOURCE_ADDRESS) throw refused('address', 'That is not a valid address.')
+    return { txid: 'cd'.repeat(32), valueSat: '99999000', feeSat: '1000' }
+  },
+  downgradeConvert: (_amountAtomic, destination) => {
+    if (destination === REFUSED_SOURCE_ADDRESS) throw refused('address', 'That is not a valid address.')
+    return { txid: 'ef'.repeat(32) }
+  },
   downgradeInfo: () => ({ enabled: true }),
   downgradeStatus: () => [],
   downgradePlan: (amountAtomic) => ({ amountAtomic, feeAtomic: '1000', estimatedBtcSat: '10000', level: 1 }),
   buildSend: (recipient, amountAtomic, outpoints) => {
     if (unresolved) throw Object.assign(new Error('Resolve the previous submission before building another transaction.'), { name: 'SendUncertainError' })
+    if (recipient === 'not-an-address') throw refused('recipient', 'That is not a valid address.')
     const future = outpoints?.includes('dd:0')
     if (BigInt(amountAtomic) + 1000n > (future ? 200000000n : 100000000n)) throw new Error('Not enough balance to cover this amount plus the network fee.')
     return { recipient, amountAtomic, feeAtomic: '1000', totalAtomic: (BigInt(amountAtomic) + 1000n).toString(), changeAtomic: '0', signature: 'ECDSA', ...(future ? { maturesAt } : {}) }
@@ -227,7 +244,10 @@ const methods = {
     unresolved = false
     return { txid: 'ab'.repeat(32) }
   },
-  buildTokenSend: (tokenId, recipient, tokenAmountAtomic) => ({ tokenId, recipient, tokenAmountAtomic, feeAtomic: '1000', signature: 'ECDSA' }),
+  buildTokenSend: (tokenId, recipient, tokenAmountAtomic) => {
+    if (recipient === 'not-an-address') throw refused('recipient', 'That is not a valid address.')
+    return { tokenId, recipient, tokenAmountAtomic, feeAtomic: '1000', signature: 'ECDSA' }
+  },
   maxSendable: () => ({ amountAtomic: '99999000', feeAtomic: '1000' }),
   inspectKey: async (key) => {
     if (key === 'synthetic-foreign-key') throw new Error('This key belongs to another network.')

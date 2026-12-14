@@ -163,6 +163,12 @@ describe('plan', () => {
 })
 
 describe('convert', () => {
+  it('names the address field when the payout address does not decode', async () => {
+    const { service, broadcasts } = makeService()
+    await expect(service.convert(1_000_000n, '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabB')).rejects.toMatchObject({ name: 'FieldInputError', field: 'address', message: 'That is not a valid address.' })
+    expect(broadcasts).toHaveLength(0)
+  })
+
   it('attaches [hash256(input0 pubkey)][btc spk] to the freeze output and records the episode', async () => {
     const { service, signedDrafts, savedRef, broadcasts } = makeService()
     const result = await service.convert(1_000_000n, '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA')

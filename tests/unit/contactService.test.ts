@@ -30,11 +30,11 @@ describe('ContactService', () => {
 
   it('rejects an invalid address', async () => {
     const { svc } = harness()
-    await expect(svc.add('Bad', 'nope')).rejects.toThrow(/valid address/)
+    await expect(svc.add('Bad', 'nope')).rejects.toMatchObject({ name: 'FieldInputError', field: 'address', message: 'That does not look like a valid address.' })
   })
 
   it('rejects an empty name', async () => {
     const { svc } = harness()
-    await expect(svc.add('   ', 'bqok')).rejects.toThrow(/name is required/)
+    await expect(svc.add('   ', 'bqok')).rejects.toMatchObject({ name: 'FieldInputError', field: 'name', message: 'Contact name is required.' })
   })
 })

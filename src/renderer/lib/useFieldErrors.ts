@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
+import { inputField, type InputField } from '../../shared/fieldError'
 import { announce, silence } from './announce'
 
 export type FieldErrors<K extends string> = Readonly<Record<K, string | null>>
@@ -11,15 +12,18 @@ export interface FieldBinding {
 }
 
 const NONE: ReadonlySet<never> = new Set()
+const NO_REFUSALS: ReadonlyMap<never, string> = new Map<never, string>()
 
 function spoken(node: HTMLElement, text: string): string {
   const label = (node.getAttribute('aria-label') ?? (node as HTMLInputElement).labels?.[0]?.textContent ?? '').trim()
   return `${label === '' ? '' : `${label}: `}Error: ${text}`
 }
 
-export function createFieldTracker<K extends string>(initial: FieldErrors<K>, render: (shown: ReadonlySet<K>) => void, focus: (name: K) => void) {
+export function createFieldTracker<K extends string>(initial: FieldErrors<K>, render: (shown: ReadonlySet<K>, refused: ReadonlyMap<K, string>) => void, focus: (name: K) => void) {
   let errors = initial
   let shown: ReadonlySet<K> = NONE
+  // What the form's last attempt was refused for, by field, until that field is edited.
+  let refused: ReadonlyMap<K, string> = NO_REFUSALS
   let pressed = false
   let changes = 0
   const edited = new Set<K>()
@@ -27,17 +31,20 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
   const refs = new Map<K, (node: HTMLElement | null) => void>()
   const waiting: (() => void)[] = []
 
-  const put = (next: ReadonlySet<K>): void => {
+  const put = (next: ReadonlySet<K>, nextRefused: ReadonlyMap<K, string> = refused): void => {
     shown = next
-    render(next)
+    refused = nextRefused
+    render(next, nextRefused)
   }
   const hide = (name: K): void => {
     const node = nodes.get(name)
     if (node !== undefined) silence(node)
-    if (!shown.has(name)) return
+    if (!shown.has(name) && !refused.has(name)) return
     const next = new Set(shown)
     next.delete(name)
-    put(next)
+    const left = new Map(refused)
+    left.delete(name)
+    put(next, left)
   }
   const reveal = (name: K): void => {
     if (!edited.has(name) || shown.has(name)) return
@@ -85,7 +92,7 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
       silence()
       edited.clear()
       const invalid = (Object.keys(errors) as K[]).filter((name) => errors[name] !== null)
-      put(invalid.length === 0 ? NONE : new Set(invalid))
+      put(invalid.length === 0 ? NONE : new Set(invalid), NO_REFUSALS)
       if (invalid.length > 0) focus(invalid[0]!)
       return invalid.length === 0
     },
@@ -93,7 +100,12 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
       changes++
       silence()
       edited.clear()
-      put(NONE)
+      put(NONE, NO_REFUSALS)
+    },
+    refuse: (name: K, message: string): void => {
+      changes++
+      put(shown, new Map(refused).set(name, message))
+      focus(name)
     },
     press: (): void => {
       pressed = true
@@ -109,9 +121,9 @@ export function createFieldTracker<K extends string>(initial: FieldErrors<K>, re
 /** Decides when each field's error is shown: after the field was edited and left, or after a submit attempt.
  * `errors` holds the message for every field's current value, in the order the fields appear. */
 export function useFieldErrors<K extends string>(errors: FieldErrors<K>) {
-  const [shown, setShown] = useState<ReadonlySet<K>>(NONE)
+  const [{ shown, refused }, setView] = useState<{ shown: ReadonlySet<K>; refused: ReadonlyMap<K, string> }>({ shown: NONE, refused: NO_REFUSALS })
   const [target, setTarget] = useState<{ readonly name: K } | null>(null)
-  const [tracker] = useState(() => createFieldTracker<K>(errors, setShown, (name) => setTarget({ name })))
+  const [tracker] = useState(() => createFieldTracker<K>(errors, (nextShown, nextRefused) => setView({ shown: nextShown, refused: nextRefused }), (name) => setTarget({ name })))
   useLayoutEffect(() => {
     tracker.sync(errors)
   })
@@ -136,7 +148,7 @@ export function useFieldErrors<K extends string>(errors: FieldErrors<K>) {
     visible,
     field: (name: K): FieldBinding => ({
       ref: tracker.ref(name),
-      error: visible(name) ? errors[name] : null,
+      error: refused.get(name) ?? (visible(name) ? errors[name] : null),
       onInput: () => tracker.edit(name),
       onBlur: () => tracker.leave(name),
     }),
@@ -145,5 +157,16 @@ export function useFieldErrors<K extends string>(errors: FieldErrors<K>) {
     reset: tracker.reset,
     /** For a value the form filled in itself: hides the field's error until it is edited again. */
     clear: tracker.clear,
+    /** Shows a message the main process gave for one field, under that field, and moves focus there. */
+    refuse: tracker.refuse,
+    /** Places a refused attempt under its field. `fields` maps what main names to this form's fields;
+     * false when the error belongs to none of them. */
+    report: (error: unknown, fields: Partial<Record<InputField, K>>): boolean => {
+      const input = inputField(error)
+      const name = input === undefined ? undefined : fields[input]
+      if (name === undefined) return false
+      tracker.refuse(name, (error as Error).message)
+      return true
+    },
   }
 }

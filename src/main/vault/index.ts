@@ -10,6 +10,8 @@ import { addressFromPubkey, addressFromScripthash, addressFromXpub, decodeAddres
 import { DELEGATE_PROFILES } from '../brand/delegation'
 import { DelegationService } from '../wallet/DelegationService'
 import { DelegationMetaStore } from '../wallet/delegationStore'
+import { requireAddress } from '../wallet/inputErrors'
+import { FieldInputError } from '../../shared/fieldError'
 import { deriveStakingKey, fixedStakingOwners, hasFixedStakingAddresses, type StakingOwner } from '../wallet/stakingKeys'
 import { SpendCoordinator } from '../wallet/SpendCoordinator'
 import { DEFAULT_NODES } from '../brand/nodes'
@@ -722,6 +724,7 @@ export function createWalletCore(): WalletCore {
   const sweepBuild = (recipient: string, amountAtomic: bigint | undefined, sendMax: boolean): Promise<SendPreview> => {
     const sweep = sweepSlot.session
     if (sweep === null) throw new Error('No key loaded to sweep. Start again.')
+    requireAddress(recipient, NETWORK, 'recipient')
     return sweep.send.buildSend(recipient, amountAtomic ?? 0n, undefined, sendMax)
   }
   const sweepConfirm = async (): Promise<SendResult> => {
@@ -1006,9 +1009,15 @@ export function createWalletCore(): WalletCore {
       getSnapshot: () => active.chain.getSnapshot(),
     },
     send: {
-      buildSend: (recipient, amountAtomic, outpoints, sendMax) => active.send.buildSend(recipient, amountAtomic, outpoints, sendMax),
+      buildSend: async (recipient, amountAtomic, outpoints, sendMax) => {
+        requireAddress(recipient, NETWORK, 'recipient')
+        return active.send.buildSend(recipient, amountAtomic, outpoints, sendMax)
+      },
       maxSendable: (outpoints) => active.send.maxSendable(outpoints),
-      buildTokenSend: (tokenId, recipient, tokenAmount) => active.send.buildTokenSend(tokenId, recipient, tokenAmount),
+      buildTokenSend: async (tokenId, recipient, tokenAmount) => {
+        requireAddress(recipient, NETWORK, 'recipient')
+        return active.send.buildTokenSend(tokenId, recipient, tokenAmount)
+      },
       confirmSend: () => { const session = active; return session.spending.run(() => session.send.confirmSend()) },
     },
     coins: {
@@ -1051,7 +1060,7 @@ export function createWalletCore(): WalletCore {
         // The credit goes to a NATIVE address of this chain — decode it here so
         // the service stays chain-agnostic (it only sees the scripthash).
         if (!validateAddress(destAddress, NETWORK)) {
-          throw new Error('Enter a valid address of this chain to receive the credit.')
+          throw new FieldInputError('recipient', 'Enter a valid address of this chain to receive the credit.')
         }
         const { scripthash } = decodeAddress(destAddress)
         const { txid } = await requireUpgrade().convert(parseConvertRequest(req), scripthash)

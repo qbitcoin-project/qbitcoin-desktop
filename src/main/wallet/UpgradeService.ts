@@ -1,3 +1,4 @@
+import { refusedAs } from './inputErrors'
 import {
   decodeBtcAddress,
   fromHex,
@@ -229,7 +230,7 @@ export class UpgradeService {
     const { address, index } = await this.stagingAddress()
     const utxos = (await this.chain.addressUtxos(address)).filter((u) => u.confirmed)
     if (utxos.length === 0) throw new Error('Nothing to return: no confirmed BTC on the staging address.')
-    const dest = decodeBtcAddress(destAddress, this.network)
+    const dest = refusedAs('address', 'That is not a valid address.', () => decodeBtcAddress(destAddress, this.network))
     const total = utxos.reduce((s, u) => s + u.value, 0n)
     const feeRate = await this.feeRate()
     const fee = feeFor(sizeFor(utxos.length, [9 + dest.scriptPubKey.length]), feeRate)

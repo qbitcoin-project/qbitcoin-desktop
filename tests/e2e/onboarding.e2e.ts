@@ -227,6 +227,16 @@ test('import an existing recovery phrase', async () => {
     await expect(page.getByRole('heading', { name: "You're all set" })).toBeVisible()
     await page.getByRole('button', { name: 'Open my wallet' }).click()
     await expect(page.getByRole('button', { name: 'Lock wallet', exact: true })).toBeVisible()
+
+    // The real main process names the field of a typed value it refuses, before it needs a node.
+    type Reply = { ok: boolean; error?: { name: string; message: string; field?: string } }
+    const ask = (method: string, ...args: unknown[]) => page.evaluate(([name, values]) =>
+      (window as unknown as { wallet: Record<string, (...a: unknown[]) => Promise<Reply>> }).wallet[name as string]!(...values as unknown[]), [method, args] as const)
+    const refusedRecipient = { ok: false, error: { name: 'FieldInputError', message: 'That is not a valid address.', field: 'recipient' } }
+    expect(await ask('buildSend', 'not-an-address', '1000')).toEqual(refusedRecipient)
+    expect(await ask('buildTokenSend', 'aa'.repeat(32), 'not-an-address', '1')).toEqual(refusedRecipient)
+    expect(await ask('addContact', 'Alice', 'not-an-address')).toEqual({ ok: false, error: { name: 'FieldInputError', message: 'That does not look like a valid address.', field: 'address' } })
+    expect(await ask('addContact', ' ', 'not-an-address')).toEqual({ ok: false, error: { name: 'FieldInputError', message: 'Contact name is required.', field: 'name' } })
   } finally {
     await app.close()
   }

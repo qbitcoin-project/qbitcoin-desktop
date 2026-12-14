@@ -102,3 +102,36 @@ describe('field error visibility', () => {
     expect(state.shown).toEqual([])
   })
 })
+
+describe('a value refused by the main process', () => {
+  function refusals() {
+    const state = { shown: [] as Name[], refused: {} as Partial<Record<Name, string>>, focused: [] as Name[] }
+    const tracker = createFieldTracker<Name>(VALID, (shown, refused) => { state.shown = [...shown]; state.refused = Object.fromEntries(refused) }, (name) => { state.focused.push(name) })
+    return { tracker, state }
+  }
+  type Tracker = ReturnType<typeof refusals>['tracker']
+
+  it('is shown for its field, takes focus there and leaves the other fields alone', () => {
+    const { tracker, state } = refusals()
+    tracker.refuse('address', 'That is not a valid address.')
+    expect(state.refused).toEqual({ address: 'That is not a valid address.' })
+    expect(state.shown).toEqual([])
+    expect(state.focused).toEqual(['address'])
+  })
+
+  it('goes away when that field is edited, cleared, submitted again or the form is reset', () => {
+    for (const act of [(t: Tracker) => t.edit('address'), (t: Tracker) => t.clear('address'), (t: Tracker) => { t.submit() }, (t: Tracker) => t.reset()]) {
+      const { tracker, state } = refusals()
+      tracker.refuse('address', 'That is not a valid address.')
+      act(tracker)
+      expect(state.refused).toEqual({})
+    }
+  })
+
+  it('stays while another field is edited', () => {
+    const { tracker, state } = refusals()
+    tracker.refuse('address', 'That is not a valid address.')
+    tracker.edit('name')
+    expect(state.refused).toEqual({ address: 'That is not a valid address.' })
+  })
+})

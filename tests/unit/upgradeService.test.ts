@@ -279,6 +279,14 @@ describe('returnAll', () => {
     expect(broadcasts[0]!).toContain('0014751e76e8199196d454941c45d1b3a323f1433bd6')
   })
 
+  it('names the address field when the return address does not decode', async () => {
+    const { service, broadcasts } = harness({
+      utxosByAddress: { [ADDR0]: [utxo('aa'.repeat(32), 0, 1_000_000n)] },
+    })
+    await expect(service.returnAll('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5')).rejects.toMatchObject({ name: 'FieldInputError', field: 'address', message: 'That is not a valid address.' })
+    expect(broadcasts).toHaveLength(0)
+  })
+
   it('refuses when there is nothing to return', async () => {
     const { service } = harness()
     await expect(service.returnAll(ADDR1)).rejects.toThrow(/Nothing to return/)

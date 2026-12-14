@@ -169,8 +169,11 @@ export function Convert() {
       setStage('done')
       refresh()
     } catch (e) {
-      setError((e as Error).message)
-      setStage('review')
+      if (upFields.report(e, { recipient: 'dest' })) setStage('form')
+      else {
+        setError((e as Error).message)
+        setStage('review')
+      }
     } finally {
       setBusy(false)
     }
@@ -185,7 +188,7 @@ export function Convert() {
       setReturnResult(res.txid)
       refresh()
     } catch (e) {
-      setError((e as Error).message)
+      if (!returnFields.report(e, { address: 'address' })) setError((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -233,8 +236,11 @@ export function Convert() {
       setDownStage('done')
       refresh()
     } catch (e) {
-      setDownError((e as Error).message)
-      setDownStage('review')
+      if (downFields.report(e, { address: 'address' })) setDownStage('form')
+      else {
+        setDownError((e as Error).message)
+        setDownStage('review')
+      }
     } finally {
       setDownBusy(false)
     }

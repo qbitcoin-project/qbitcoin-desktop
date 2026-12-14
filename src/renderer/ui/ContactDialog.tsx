@@ -63,8 +63,10 @@ export function ContactDialog({
       await onSubmit(name.trim(), address.trim())
       onClose()
     } catch (e) {
-      setError((e as Error).message)
-      setRejected(true)
+      if (!check.report(e, { name: 'name', address: 'address' })) {
+        setError((e as Error).message)
+        setRejected(true)
+      }
     } finally {
       setBusy(false)
     }

@@ -1,3 +1,4 @@
+import { FieldInputError } from '../../shared/fieldError'
 import type { Contact } from '../../shared/protocol'
 import type { BlobStore, Sealer } from './meta'
 
@@ -24,8 +25,8 @@ export class ContactService {
   async add(name: string, address: string): Promise<void> {
     const cleanName = name.trim()
     const cleanAddress = address.trim()
-    if (cleanName === '') throw new Error('Contact name is required.')
-    if (!this.isValidAddress(cleanAddress)) throw new Error('That does not look like a valid address.')
+    if (cleanName === '') throw new FieldInputError('name', 'Contact name is required.')
+    if (!this.isValidAddress(cleanAddress)) throw new FieldInputError('address', 'That does not look like a valid address.')
     const map = { ...(await this.load()) }
     map[cleanAddress] = cleanName
     await this.persist(map)
