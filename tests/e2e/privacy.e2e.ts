@@ -267,12 +267,13 @@ test('renderer crash recovers automatically to a locked window without the old s
       return win.isVisible() && !win.webContents.isLoading() && win.webContents.getOSProcessId() !== oldPid
     }, pid)).toBe(true)
     // The crashed renderer invalidates Playwright's old Page session. Inspect
-    // the fresh document through the surviving Electron main connection.
+    // the fresh document through the surviving Electron main connection. A frame
+    // replaced while the script is on its way rejects the call, so ask again.
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript(`({
       locked: document.body.innerText.includes('Welcome back'),
       words: document.querySelectorAll('[data-testid="seed-word"]').length,
       secret: document.documentElement.outerHTML.includes('abandon') || Array.from(document.querySelectorAll('input,textarea')).some(node => node.value.includes('abandon'))
-    })`))).toEqual({ locked: true, words: 0, secret: false })
+    })`).catch(() => null))).toEqual({ locked: true, words: 0, secret: false })
   } finally { await app.close() }
 })
 
