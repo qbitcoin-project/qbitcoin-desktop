@@ -143,7 +143,7 @@ function AddWalletForm({ onClose }: { onClose: () => void }) {
       }
       onClose()
     } catch (e) {
-      if (operation.current()) setError((e as Error).message)
+      if (operation.current() && !fields.report(e, { phrase: 'text', key: 'text', source: 'text' })) setError((e as Error).message)
     } finally {
       operation.finish()
     }

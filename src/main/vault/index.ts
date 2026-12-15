@@ -10,7 +10,8 @@ import { addressFromPubkey, addressFromScripthash, addressFromXpub, decodeAddres
 import { DELEGATE_PROFILES } from '../brand/delegation'
 import { DelegationService } from '../wallet/DelegationService'
 import { DelegationMetaStore } from '../wallet/delegationStore'
-import { requireAddress } from '../wallet/inputErrors'
+import { refusedLater, refusedWith, requireAddress } from '../wallet/inputErrors'
+import { InsufficientFundsError, InsufficientTokensError } from '../wallet/buildTx'
 import { FieldInputError } from '../../shared/fieldError'
 import { deriveStakingKey, fixedStakingOwners, hasFixedStakingAddresses, type StakingOwner } from '../wallet/stakingKeys'
 import { SpendCoordinator } from '../wallet/SpendCoordinator'
@@ -624,7 +625,7 @@ export function createWalletCore(): WalletCore {
   // a fresh wallet dir, then register it. Sealing needs the app-data key, so the wallet
   // must be unlocked. Does not switch to it — the caller decides.
   const addWatchWallet = async (label: string, input: WatchInput): Promise<readonly WalletInfo[]> => {
-    const stored = parseWatchInput(input, NETWORK)
+    const stored = refusedWith('source', () => parseWatchInput(input, NETWORK))
     const id = randomUUID()
     const store = new WatchSourceStore(new FileVaultStorage(join(walletDir(userData, id), 'watch.json')), vault)
     await store.save(stored)
@@ -659,11 +660,11 @@ export function createWalletCore(): WalletCore {
   // Sealing needs the app-data key, so the wallet must be unlocked. Does not switch.
   const addSeedWallet = async (label: string, mnemonic: string, passphrase?: string): Promise<readonly WalletInfo[]> => {
     const phrase = mnemonic.trim().replace(/\s+/g, ' ')
-    if (!validateMnemonic(phrase)) throw new Error('That recovery phrase is not valid.')
+    if (!validateMnemonic(phrase)) throw new FieldInputError('phrase', 'That recovery phrase is not valid.')
     const pass = passphrase !== undefined && passphrase !== '' ? passphrase : undefined
     const xpub = exportAccountXpub(masterKeyFromSeed(mnemonicToSeed(phrase, pass)), NETWORK, 0)
     for (const e of registry.list()) {
-      if (e.kind === 'seed' && (await seedAccountXpub(e.id)) === xpub) throw new Error('This wallet is already imported.')
+      if (e.kind === 'seed' && (await seedAccountXpub(e.id)) === xpub) throw new FieldInputError('phrase', 'This wallet is already imported.')
     }
     const id = randomUUID()
     const store = new SeedStore(new FileVaultStorage(join(walletDir(userData, id), 'seed.json')), vault)
@@ -684,13 +685,13 @@ export function createWalletCore(): WalletCore {
   // Sealing needs the app-data key, so the wallet must be unlocked. Does not switch.
   const addKeyWallet = async (label: string, wif: string, algoHint?: AddressAlgo): Promise<readonly WalletInfo[]> => {
     const cleanWif = wif.trim()
-    const key = await importedKeyFromWif(cleanWif, NETWORK, algoHint)
+    const key = await refusedLater('key', () => importedKeyFromWif(cleanWif, NETWORK, algoHint))
     const storedWif = storedKeyWif(key, cleanWif, NETWORK)
     key.privateKey.fill(0) // the session re-materializes on demand
     const algo = key.algo
     if (algo === 'schnorr' && !isSchnorrEnabled()) throw new Error('Schnorr keys are not enabled yet.')
     for (const info of await listWallets()) {
-      if (info.address === key.address) throw new Error('This key is already covered by one of your wallets.')
+      if (info.address === key.address) throw new FieldInputError('key', 'This key is already covered by one of your wallets.')
     }
 
     const id = randomUUID()
@@ -707,12 +708,13 @@ export function createWalletCore(): WalletCore {
   // ── Ephemeral sweep (send from a pasted private key) ─────────────────────────
   // The key is materialized on scan, held here only until confirm/cancel/lock, and
   // never written to disk or the registry. Switching the active wallet cancels it.
+  const shortOfFunds = (error: unknown): boolean => error instanceof InsufficientFundsError
   const sweepSlot = new SweepSlot()
   const disposeSweep = (): void => sweepSlot.dispose()
   const sweepScan = async (wif: string, sessionId: string, algoHint?: AddressAlgo): Promise<SweepScan> => {
     return sweepSlot.scan(sessionId, async () => {
       const cleanWif = wif.trim()
-      const key = await importedKeyFromWif(cleanWif, NETWORK, algoHint)
+      const key = await refusedLater('key', () => importedKeyFromWif(cleanWif, NETWORK, algoHint))
       // Snapshot the current chain client so a mid-wizard node change can't repoint it.
       try {
         if (key.algo === 'schnorr' && !isSchnorrEnabled()) throw new Error('Schnorr keys are not enabled yet.')
@@ -725,7 +727,8 @@ export function createWalletCore(): WalletCore {
     const sweep = sweepSlot.session
     if (sweep === null) throw new Error('No key loaded to sweep. Start again.')
     requireAddress(recipient, NETWORK, 'recipient')
-    return sweep.send.buildSend(recipient, amountAtomic ?? 0n, undefined, sendMax)
+    return sendMax ? sweep.send.buildSend(recipient, 0n, undefined, true)
+      : refusedLater('amount', () => sweep.send.buildSend(recipient, amountAtomic ?? 0n, undefined, false), shortOfFunds)
   }
   const sweepConfirm = async (): Promise<SendResult> => {
     const sweep = sweepSlot.session
@@ -826,14 +829,14 @@ export function createWalletCore(): WalletCore {
   // enter the failover pool. No credentials here by design: auth belongs to
   // the own-node slot; a community endpoint everyone shares has no secrets.
   const addCustomNode = async (rawUrl: string, name?: string): Promise<NodeSettings> => {
-    const url = normalizeNodeUrl(rawUrl)
+    const url = refusedWith('url', () => normalizeNodeUrl(rawUrl))
     if (nodeConfig.getSettings().ownUrl === url) {
-      throw new Error('That URL is already configured as your own node.')
+      throw new FieldInputError('url', 'That URL is already configured as your own node.')
     }
     const probe: NodeEndpoint = { name: 'Probe', url, protocol: 'esplora', network: NETWORK, operator: 'User-added', priority: 1 }
     const status = await new ChainClient({ network: NETWORK, endpoints: [probe] }).getNodeStatus()
     const expectedChain = NETWORK === 'mainnet' ? 'main' : 'testnet'
-    if (status.chain !== expectedChain) throw new Error(`That node serves ${status.chain ?? 'an unknown chain'}, but this wallet runs on ${NETWORK}.`)
+    if (status.chain !== expectedChain) throw new FieldInputError('url', `That node serves ${status.chain ?? 'an unknown chain'}, but this wallet runs on ${NETWORK}.`)
     nodeConfig.addCustomNode(url, name)
     applyNode()
     return nodeSettings()
@@ -852,7 +855,7 @@ export function createWalletCore(): WalletCore {
   // wipe saved auth). Probe FIRST (with the effective auth) so a bad URL or wrong password
   // can't strand the wallet, confirm the network, then persist (password sealed) and rebuild.
   const setOwnNode = async (rawUrl: string, user?: string, password?: string): Promise<NodeSettings> => {
-    const url = normalizeNodeUrl(rawUrl)
+    const url = refusedWith('url', () => normalizeNodeUrl(rawUrl))
     const replacing = password !== undefined && password !== ''
     const auth: NodeAuth | null = replacing ? (user !== undefined && user !== '' ? { user, password } : { password }) : ownAuth
     const authHeader = auth !== null ? basicAuthHeader(auth) : undefined
@@ -860,7 +863,7 @@ export function createWalletCore(): WalletCore {
     // The node reports "main" / "testnet" / "regtest"; hold it against the
     // network THIS build runs on, not a hardcoded mainnet.
     const expectedChain = NETWORK === 'mainnet' ? 'main' : 'testnet'
-    if (status.chain !== expectedChain) throw new Error(`That node serves ${status.chain ?? 'an unknown chain'}, but this wallet runs on ${NETWORK}.`)
+    if (status.chain !== expectedChain) throw new FieldInputError('url', `That node serves ${status.chain ?? 'an unknown chain'}, but this wallet runs on ${NETWORK}.`)
     if (replacing) {
       await nodeAuthStore.save(auth as NodeAuth)
       ownAuth = auth
@@ -1011,12 +1014,15 @@ export function createWalletCore(): WalletCore {
     send: {
       buildSend: async (recipient, amountAtomic, outpoints, sendMax) => {
         requireAddress(recipient, NETWORK, 'recipient')
-        return active.send.buildSend(recipient, amountAtomic, outpoints, sendMax)
+        // With chosen coins or Max the shortfall is not about the typed amount.
+        const typed = sendMax !== true && (outpoints === undefined || outpoints.length === 0)
+        return typed ? refusedLater('amount', () => active.send.buildSend(recipient, amountAtomic, outpoints, sendMax), shortOfFunds)
+          : active.send.buildSend(recipient, amountAtomic, outpoints, sendMax)
       },
       maxSendable: (outpoints) => active.send.maxSendable(outpoints),
       buildTokenSend: async (tokenId, recipient, tokenAmount) => {
         requireAddress(recipient, NETWORK, 'recipient')
-        return active.send.buildTokenSend(tokenId, recipient, tokenAmount)
+        return refusedLater('amount', () => active.send.buildTokenSend(tokenId, recipient, tokenAmount), (error) => error instanceof InsufficientTokensError)
       },
       confirmSend: () => { const session = active; return session.spending.run(() => session.send.confirmSend()) },
     },

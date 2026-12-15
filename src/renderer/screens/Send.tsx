@@ -241,7 +241,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
       const uncertain = e instanceof Error && e.name === 'SendUncertainError'
       setStage(uncertain ? 'failed' : 'form')
       setRecovery('retry')
-      if (uncertain || !fields.report(e, { recipient: 'recipient' })) setError((e as Error).message)
+      if (uncertain || !fields.report(e, { recipient: 'recipient', amount: 'amount' })) setError((e as Error).message)
     }
   }
 

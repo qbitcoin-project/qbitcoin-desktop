@@ -1,4 +1,5 @@
 import { refusedAs } from './inputErrors'
+import { FieldInputError } from '../../shared/fieldError'
 import {
   decodeBtcAddress,
   fromHex,
@@ -174,7 +175,7 @@ export class UpgradeService {
     const feeWithChange = feeFor(sizeFor(utxos.length, [LOCK_OUT_LEN, OP_RETURN_OUT_LEN, LOCK_OUT_LEN]), feeRate)
     const remainder = total - amount - feeWithChange
     if (remainder < 0n) {
-      throw new Error('Insufficient available balance for this amount plus the network fee.')
+      throw new FieldInputError('amount', 'Insufficient available balance for this amount plus the network fee.')
     }
     if (remainder <= this.params.dustLimit) {
       // Sub-dust remainder: no change output; the remainder joins the fee.
@@ -308,7 +309,7 @@ export class UpgradeService {
 
   private assertConvertible(value: bigint): void {
     if (value < this.params.minConvertValue) {
-      throw new Error(`Amount is below the minimum convertible value (${this.params.minConvertValue} sat).`)
+      throw new FieldInputError('amount', `Amount is below the minimum convertible value (${this.params.minConvertValue} sat).`)
     }
   }
 

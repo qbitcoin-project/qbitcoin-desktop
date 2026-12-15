@@ -1,4 +1,5 @@
 import { refusedAs } from './inputErrors'
+import { FieldInputError } from '../../shared/fieldError'
 import type { ChainTx, Outspend } from '@qbtc/chain'
 import {
   btcAddressFromScriptPubKey,
@@ -236,12 +237,12 @@ export class DowngradeService {
   /** Estimate what a conversion of `amountAtomic` yields. Throws when the
    *  resulting payout would be dust (economically unconvertible). */
   async plan(amountAtomic: bigint): Promise<DowngradePlan> {
-    if (amountAtomic <= 0n) throw new Error('Enter a positive amount.')
+    if (amountAtomic <= 0n) throw new FieldInputError('amount', 'Enter a positive amount.')
     const status = await this.reader.getNodeStatus().catch(() => ({}) as { totalCoins?: bigint })
     const level = levelByTotal(status.totalCoins ?? 0n)
     const estimated = estimateBtcForDowngrade(amountAtomic, level)
     if (estimated <= BTC_DUST_SAT) {
-      throw new Error('Amount too small: the BTC payout would be dust.')
+      throw new FieldInputError('amount', 'Amount too small: the BTC payout would be dust.')
     }
     const utxos = await this.wallet.spendable()
     const draft = await this.buildFreezeDraft(utxos, amountAtomic)

@@ -150,7 +150,7 @@ export function Convert() {
       setReviewedRequest(request)
       setStage('review')
     } catch (e) {
-      setError((e as Error).message)
+      if (convertAll || !upFields.report(e, { amount: 'amount' })) setError((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -169,7 +169,7 @@ export function Convert() {
       setStage('done')
       refresh()
     } catch (e) {
-      if (upFields.report(e, { recipient: 'dest' })) setStage('form')
+      if (upFields.report(e, convertAll ? { recipient: 'dest' } : { recipient: 'dest', amount: 'amount' })) setStage('form')
       else {
         setError((e as Error).message)
         setStage('review')
@@ -219,7 +219,7 @@ export function Convert() {
       setDownPlan(await wallet.downgradePlan(downAmountCheck.atomic.toString()))
       setDownStage('review')
     } catch (e) {
-      setDownError((e as Error).message)
+      if (!downFields.report(e, { amount: 'amount' })) setDownError((e as Error).message)
     } finally {
       setDownBusy(false)
     }
@@ -236,7 +236,7 @@ export function Convert() {
       setDownStage('done')
       refresh()
     } catch (e) {
-      if (downFields.report(e, { address: 'address' })) setDownStage('form')
+      if (downFields.report(e, { address: 'address', amount: 'amount' })) setDownStage('form')
       else {
         setDownError((e as Error).message)
         setDownStage('review')

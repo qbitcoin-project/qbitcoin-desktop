@@ -6,6 +6,9 @@ const coin = { outpoint: 'aa:0', address, valueAtomic: '100000000', confirmation
 const refused = (field, message) => Object.assign(new Error(message), { name: 'FieldInputError', field })
 // Passes the form's own shape check; only the main process can refuse it.
 const REFUSED_SOURCE_ADDRESS = 'bc1qqqqqqqqqqqq'
+// An amount the forms accept and the main process refuses.
+const REFUSED_AMOUNT = '77700000'
+const wrongChain = (url) => { if (url.includes('wrong-chain')) throw refused('url', 'That node serves regtest, but this wallet runs on mainnet.') }
 const token = { id: 'token-test', name: 'Test Token', symbol: 'TOK', decimals: 2, amountAtomic: '500' }
 const maturesAt = Math.floor(Date.now() / 1000) + 3600
 const maturingCoins = query.has('maturity') ? [
@@ -86,6 +89,7 @@ const methods = {
     return nodeSettings()
   },
   setOwnNode: (url) => {
+    wrongChain(url)
     if (url.includes('unreachable')) throw new Error('Could not reach that node.')
     Object.assign(nodes, { ownUrl: url, selected: 'own' })
     return nodeSettings()
@@ -95,6 +99,7 @@ const methods = {
     return nodeSettings()
   },
   addCustomNode: (url, name) => {
+    wrongChain(url)
     if (url.includes('unreachable')) throw new Error('Could not reach that node.')
     customNodes.push({ url, name })
     return nodeSettings()
@@ -105,8 +110,8 @@ const methods = {
   nodeStatus: () => ({ url: '', reachable: false }),
   getSnapshot: () => null,
   listWallets: () => wallets,
-  addWatchWallet: () => { throw new Error('That is not a valid watch source.') },
-  addSeedWallet: () => { throw new Error('That is not a valid recovery phrase.') },
+  addWatchWallet: () => { throw refused('source', 'That is not a valid watch source.') },
+  addSeedWallet: () => { throw refused('phrase', 'That is not a valid recovery phrase.') },
   renameWallet: async (id, label) => {
     if (query.has('rename-hold')) await new Promise((resolve) => { window.walletUiTest.releaseRename = resolve })
     if (query.has('rename-fail')) throw new Error('Test rename failure')
@@ -213,7 +218,10 @@ const methods = {
       episodes: query.has('credits') ? [{ ...conversion, credit: window.walletUiTest.creditState === 'received' ? conversionCredit : { state: window.walletUiTest.creditState } }] : [],
     }
   },
-  upgradePlan: (request) => ({ sendValueSat: request.mode === 'all' ? '99999000' : request.amountSat, feeSat: '1000', changeValueSat: '0', feeRate: 1, foldedChange: false }),
+  upgradePlan: (request) => {
+    if (request.amountSat === REFUSED_AMOUNT) throw refused('amount', 'Insufficient available balance for this amount plus the network fee.')
+    return { sendValueSat: request.mode === 'all' ? '99999000' : request.amountSat, feeSat: '1000', changeValueSat: '0', feeRate: 1, foldedChange: false }
+  },
   upgradeConvert: (_request, destination) => {
     if (destination === 'not-an-address') throw refused('recipient', 'Enter a valid address of this chain to receive the credit.')
     throw new Error('Nothing to convert: no BTC available on the staging address.')
@@ -228,12 +236,18 @@ const methods = {
   },
   downgradeInfo: () => ({ enabled: true }),
   downgradeStatus: () => [],
-  downgradePlan: (amountAtomic) => ({ amountAtomic, feeAtomic: '1000', estimatedBtcSat: '10000', level: 1 }),
+  downgradePlan: (amountAtomic) => {
+    if (amountAtomic === REFUSED_AMOUNT) throw refused('amount', 'Amount too small: the BTC payout would be dust.')
+    return { amountAtomic, feeAtomic: '1000', estimatedBtcSat: '10000', level: 1 }
+  },
   buildSend: (recipient, amountAtomic, outpoints) => {
     if (unresolved) throw Object.assign(new Error('Resolve the previous submission before building another transaction.'), { name: 'SendUncertainError' })
     if (recipient === 'not-an-address') throw refused('recipient', 'That is not a valid address.')
     const future = outpoints?.includes('dd:0')
-    if (BigInt(amountAtomic) + 1000n > (future ? 200000000n : 100000000n)) throw new Error('Not enough balance to cover this amount plus the network fee.')
+    if (BigInt(amountAtomic) + 1000n > (future ? 200000000n : 100000000n)) {
+      const message = 'Not enough balance to cover this amount plus the network fee.'
+      throw outpoints?.length ? new Error(message) : refused('amount', message)
+    }
     return { recipient, amountAtomic, feeAtomic: '1000', totalAtomic: (BigInt(amountAtomic) + 1000n).toString(), changeAtomic: '0', signature: 'ECDSA', ...(future ? { maturesAt } : {}) }
   },
   confirmSend: () => {

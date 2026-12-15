@@ -92,3 +92,45 @@ test('Convert returns to the form with a refused address under its field', async
     await expect(to).not.toHaveAttribute('aria-invalid', 'true')
   } finally { await app.close() }
 })
+
+test('Convert shows a refused amount under the amount field', async () => {
+  const { app, page } = await launchWalletUi()
+  try {
+    await page.getByRole('button', { name: 'Convert', exact: true }).click()
+    await page.getByRole('button', { name: 'All ✓', exact: true }).click()
+    const amount = page.getByRole('textbox', { name: /^Amount in/ })
+    await amount.fill('0.777')
+    await page.getByRole('textbox', { name: 'Destination address' }).fill('recipient-test-address')
+    await amount.press('Enter')
+    await expect(amount).toBeFocused()
+    await expect(amount).toHaveAccessibleDescription(/Error: Insufficient available balance for this amount plus the network fee\.$/)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await amount.fill('0.5')
+    await expect(amount).not.toHaveAttribute('aria-invalid', 'true')
+
+    await page.getByRole('tab', { name: /→ BTC/ }).click()
+    await amount.fill('0.777')
+    await page.getByRole('textbox', { name: 'BTC destination address' }).fill('1BoatSLRHtKNngkdXEeobR76b53LETtpyT')
+    await amount.press('Enter')
+    await expect(amount).toBeFocused()
+    await expect(amount).toHaveAccessibleDescription(/Error: Amount too small: the BTC payout would be dust\.$/)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  } finally { await app.close() }
+})
+
+test('a node of another chain is reported under the node URL', async () => {
+  const { app, page } = await launchWalletUi('accounts=1')
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('button', { name: 'Add public node', exact: true }).click()
+    const node = page.getByRole('dialog', { name: 'Add a public node', exact: true })
+    const url = node.getByLabel('Public node URL', { exact: true })
+    await url.fill('https://wrong-chain.example')
+    await url.press('Enter')
+    await expect(url).toBeFocused()
+    await expect(url).toHaveAccessibleDescription('Error: That node serves regtest, but this wallet runs on mainnet.')
+    await expect(node.getByRole('alert')).toHaveCount(0)
+    await url.fill('https://node.example')
+    await expect(url).not.toHaveAttribute('aria-invalid', 'true')
+  } finally { await app.close() }
+})

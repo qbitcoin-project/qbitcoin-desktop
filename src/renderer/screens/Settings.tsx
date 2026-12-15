@@ -230,7 +230,7 @@ function AddCustomNodeModal({ open, onClose, onChanged }: { open: boolean; onClo
       onChanged(await wallet.addCustomNode(url.trim(), name.trim() === '' ? undefined : name.trim()))
       close()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (!check.report(e, { url: 'url' })) setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
@@ -468,8 +468,10 @@ function EditOwnNodeModal({ open, settings, onClose, onChanged }: { open: boolea
       onChanged(await wallet.setOwnNode(url.trim(), user.trim() === '' ? undefined : user.trim(), password === '' ? undefined : password))
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reach that node.')
-      setRejected(true)
+      if (!check.report(e, { url: 'url' })) {
+        setError(e instanceof Error ? e.message : 'Could not reach that node.')
+        setRejected(true)
+      }
     } finally {
       setBusy(false)
     }

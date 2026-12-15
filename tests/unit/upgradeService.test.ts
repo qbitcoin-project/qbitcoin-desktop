@@ -201,8 +201,8 @@ describe('planConvert', () => {
 
   it('enforces the minimum and the balance', async () => {
     const { service } = harness({ utxosByAddress: { [ADDR0]: [utxo('aa'.repeat(32), 0, 50_000n)] } })
-    await expect(service.planConvert({ mode: 'amount', amountSat: 9_999n })).rejects.toThrow(/minimum/)
-    await expect(service.planConvert({ mode: 'amount', amountSat: 60_000n })).rejects.toThrow(/Insufficient/)
+    await expect(service.planConvert({ mode: 'amount', amountSat: 9_999n })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: expect.stringMatching(/minimum/) })
+    await expect(service.planConvert({ mode: 'amount', amountSat: 60_000n })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Insufficient available balance for this amount plus the network fee.' })
   })
 
   it('falls back to the configured fee rate when the oracle fails', async () => {

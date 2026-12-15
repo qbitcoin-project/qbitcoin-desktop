@@ -96,7 +96,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
       setScanned(result)
       setStep('form')
     } catch (e) {
-      if (access.controller.current(ticket)) setError((e as Error).message)
+      if (access.controller.current(ticket) && !keyFields.report(e, { key: 'key' })) setError((e as Error).message)
     } finally {
       operation.finish()
     }
@@ -112,7 +112,7 @@ function SendFromKeyForm({ onClose }: { onClose: () => void }) {
       setPreview(result)
       setStep('review')
     } catch (e) {
-      if (operation.current() && !formFields.report(e, { recipient: 'recipient' })) setError((e as Error).message)
+      if (operation.current() && !formFields.report(e, { recipient: 'recipient', amount: 'amount' })) setError((e as Error).message)
     } finally {
       operation.finish()
     }

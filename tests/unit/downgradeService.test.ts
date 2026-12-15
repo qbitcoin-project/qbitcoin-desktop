@@ -158,7 +158,8 @@ describe('plan', () => {
 
   it('refuses dust payouts', async () => {
     const { service } = makeService()
-    await expect(service.plan(500n)).rejects.toThrow(/dust/)
+    await expect(service.plan(500n)).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Amount too small: the BTC payout would be dust.' })
+    await expect(service.plan(0n)).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Enter a positive amount.' })
   })
 })
 

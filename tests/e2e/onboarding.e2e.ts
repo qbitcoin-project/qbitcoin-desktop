@@ -237,6 +237,13 @@ test('import an existing recovery phrase', async () => {
     expect(await ask('buildTokenSend', 'aa'.repeat(32), 'not-an-address', '1')).toEqual(refusedRecipient)
     expect(await ask('addContact', 'Alice', 'not-an-address')).toEqual({ ok: false, error: { name: 'FieldInputError', message: 'That does not look like a valid address.', field: 'address' } })
     expect(await ask('addContact', ' ', 'not-an-address')).toEqual({ ok: false, error: { name: 'FieldInputError', message: 'Contact name is required.', field: 'name' } })
+    const refusedField = (field: string, message: string) => ({ ok: false, error: { name: 'FieldInputError', message, field } })
+    expect(await ask('addWatchWallet', 'Watch', { kind: 'xpub', xpub: 'not-an-xpub' })).toEqual(refusedField('source', 'That does not look like a valid account xpub.'))
+    expect(await ask('addWatchWallet', 'Watch', { kind: 'addresses', addresses: [] })).toEqual(refusedField('source', 'Provide at least one address to watch.'))
+    expect(await ask('addCustomNode', 'ftp://node.example')).toEqual(refusedField('url', 'Node URL must start with https:// or http://.'))
+    expect(await ask('setOwnNode', 'https://node.example/?a=1')).toEqual(refusedField('url', 'A node URL must be a plain base URL — remove the query string / fragment.'))
+    expect(await ask('addSeedWallet', 'Seed', 'not a recovery phrase')).toEqual(refusedField('phrase', 'That recovery phrase is not valid.'))
+    expect(await ask('addKeyWallet', 'Key', 'not-a-key')).toEqual(refusedField('key', 'Not a valid WIF string: invalid Base58 or checksum.'))
   } finally {
     await app.close()
   }

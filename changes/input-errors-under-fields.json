@@ -1,0 +1,7 @@
+{
+  "id": "input-errors-under-fields",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "A recovery phrase, watch source, node URL or amount the wallet refuses is now reported under its field."
+}

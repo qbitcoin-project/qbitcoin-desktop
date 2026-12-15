@@ -128,12 +128,13 @@ test('a review that fails keeps the dialog locked while it runs and returns focu
     expect(await calls(page, 'sweepCancel')).toBe(0)
     await focusLost(page)
     await release(page, 'releaseBuild')
-    await expect(dialog.getByRole('alert')).toHaveText('Not enough balance to cover this amount plus the network fee.')
-    // Nothing says which field is wrong, so neither is marked and focus goes to the first.
-    await expect(amount).not.toHaveAttribute('aria-invalid', 'true')
-    await expect(recipient).toBeFocused()
-    await recipient.fill('other-test-address')
+    // The wallet says the amount is what it cannot cover.
+    await expect(amount).toHaveAccessibleDescription(/Error: Not enough balance to cover this amount plus the network fee\.$/)
+    await expect(amount).toBeFocused()
+    await expect(recipient).not.toHaveAttribute('aria-invalid', 'true')
     await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await amount.fill('0.5')
+    await expect(amount).not.toHaveAttribute('aria-invalid', 'true')
   } finally { await app.close() }
 })
 

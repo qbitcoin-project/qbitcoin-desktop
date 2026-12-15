@@ -276,12 +276,13 @@ test('Add wallet names the empty field of each wallet type and keeps its button 
     await expect(addresses).not.toHaveAttribute('aria-invalid', 'true')
     await expect(dialog.getByText('Enter at least one address.')).toHaveCount(0)
     await add.click()
-    // What only the wallet core can judge stays in the dialog's own error line.
-    await expect(dialog.getByRole('alert')).toHaveText('That is not a valid watch source.')
-    await expect(addresses).toHaveAttribute('aria-invalid', 'true')
+    // What only the wallet core can judge comes back under the same field.
+    await expect(addresses).toHaveAccessibleDescription(/Error: That is not a valid watch source\.$/)
+    await expect(addresses).toBeFocused()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
     expect(await calls(page, 'addWatchWallet')).toBe(1)
     await addresses.fill('not-an-address-2')
-    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await expect(addresses).not.toHaveAttribute('aria-invalid', 'true')
 
     // A secret has no field before the privacy gate, so there is nothing to add yet.
     await type('Recovery phrase').click()
@@ -297,7 +298,9 @@ test('Add wallet names the empty field of each wallet type and keeps its button 
     await phrase.fill('one two three')
     await expect(phrase).not.toHaveAttribute('aria-invalid', 'true')
     await add.click()
-    await expect(dialog.getByRole('alert')).toHaveText('That is not a valid recovery phrase.')
+    await expect(phrase).toHaveAccessibleDescription(/Error: That is not a valid recovery phrase\.$/)
+    await expect(phrase).toBeFocused()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
     expect(await calls(page, 'addSeedWallet')).toBe(1)
 
     await type('Private key').click()
