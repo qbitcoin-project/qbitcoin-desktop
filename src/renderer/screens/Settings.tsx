@@ -14,7 +14,7 @@ import { setAdvancedMode, useAdvancedMode } from '../lib/prefs'
 import { wallet } from '../lib/wallet'
 import { useFixedStakingAddresses } from '../lib/fixedStakingAddresses'
 import { networkLabel, nodeDotColor, nodeSyncPercent, pollNode, probeNode, resetWalletData, setContacts as cacheSetContacts, setWallets, useActiveWallet, useAddressPlaceholder, useContacts, useNodeStatus, useWallets, type NodeStatusSnapshot } from '../lib/walletData'
-import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, SegmentedButtons, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
+import { Button, CheckIcon, ContactDialog, EyeIcon, GlobeIcon, IconButton, KeyIcon, Modal, OnionIcon, PasswordField, PasswordStrength, PencilIcon, Pill, PlusIcon, RetryIcon, Screen, SegmentedButtons, ServerIcon, ShieldIcon, Switch, TextArea, TextField, TrashIcon, WalletIcon } from '../ui'
 import './Settings.css'
 
 // Settings: network status, device security, selected-wallet backup, and contacts.
@@ -808,12 +808,12 @@ function AccountsCard() {
             )}
             {w.removable && (
               <>
-                <button type="button" className="settings-icon-button" aria-label={`Rename wallet ${w.label}`} aria-describedby={addressId(w, i)} title="Rename" onClick={() => setRenaming(w)}>
+                <IconButton className="settings-icon-button" label={`Rename wallet ${w.label}`} hint="Rename" aria-describedby={addressId(w, i)} onClick={() => setRenaming(w)}>
                   <PencilIcon size={15} />
-                </button>
-                <button type="button" className="settings-icon-button settings-icon-button--danger" aria-label={`Remove wallet ${w.label}`} aria-describedby={addressId(w, i)} title="Remove" onClick={() => setRemoving(w)}>
+                </IconButton>
+                <IconButton className="settings-icon-button settings-icon-button--danger" label={`Remove wallet ${w.label}`} hint="Remove" aria-describedby={addressId(w, i)} onClick={() => setRemoving(w)}>
                   <TrashIcon size={15} />
-                </button>
+                </IconButton>
               </>
             )}
           </li>
@@ -965,9 +965,9 @@ function ContactsCard() {
                 <div className="settings-item-name">{c.name}</div>
                 <div id={`${rows}-${String(i)}`} className="settings-item-detail settings-item-detail--clip">{c.address}</div>
               </div>
-              <button type="button" className="settings-icon-button" aria-label={`Edit contact ${c.name}`} aria-describedby={`${rows}-${String(i)}`} title="Edit" onClick={() => setDialog({ mode: 'edit', contact: c })}>
+              <IconButton className="settings-icon-button" label={`Edit contact ${c.name}`} hint="Edit" aria-describedby={`${rows}-${String(i)}`} onClick={() => setDialog({ mode: 'edit', contact: c })}>
                 <PencilIcon size={15} />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ul>

@@ -6,7 +6,7 @@ import { wallet } from '../lib/wallet'
 import { rememberStakingInfo } from '../lib/fixedStakingAddresses'
 import { assetLabelFor } from '../lib/brandLabels'
 import { hydrateFromSnapshot, loadWallets, refreshAll, useActiveWallet, useBuildNetwork, useSummary } from '../lib/walletData'
-import { Alert, ActivityIcon, BoltIcon, CoinsIcon, InfoIcon, LockIcon, ReceiveIcon, RefreshIcon, SendIcon, SettingsIcon, Sidebar, StakingIcon, WalletIcon, type NavItem } from '../ui'
+import { Alert, ActivityIcon, BoltIcon, CoinsIcon, InfoIcon, LockIcon, NavButton, ReceiveIcon, RefreshIcon, SendIcon, SettingsIcon, Sidebar, StakingIcon, WalletIcon, type NavItem } from '../ui'
 import { Activity } from './Activity'
 import { Coins } from './Coins'
 import { Convert } from './Convert'
@@ -172,12 +172,7 @@ export function WalletShell({ collapsed = false }: { collapsed?: boolean }) {
 
   const footer = (
     <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-      <button type="button" className="nav-item" data-collapsed={collapsed ? 'true' : undefined} onClick={() => void wallet.lock()} aria-label={collapsed ? 'Lock wallet' : undefined} title={collapsed ? 'Lock wallet' : undefined}>
-        <span style={{ display: 'flex', width: 20, flex: 'none', justifyContent: 'center' }}>
-          <LockIcon size={18} />
-        </span>
-        {!collapsed && 'Lock wallet'}
-      </button>
+      <NavButton label="Lock wallet" icon={<LockIcon size={18} />} collapsed={collapsed} onClick={() => void wallet.lock()} />
     </div>
   )
 
@@ -197,7 +192,7 @@ export function WalletShell({ collapsed = false }: { collapsed?: boolean }) {
             <InfoIcon size={16} />
             How it works
           </button>}
-          <button type="button" className="content-refresh" onClick={() => { refreshAll(); if (nav === 'staking') setStakingRefresh((n) => n + 1) }} title="Refresh">
+          <button type="button" className="content-refresh" onClick={() => { refreshAll(); if (nav === 'staking') setStakingRefresh((n) => n + 1) }}>
             <RefreshIcon size={16} />
             Refresh
           </button>

@@ -7,7 +7,7 @@ import { setTheme, useTheme } from './lib/prefs'
 import { wallet } from './lib/wallet'
 import { networkLabel, nodeDotColor, useBuildNetwork, useNodeStatus } from './lib/walletData'
 import { brand } from './brand'
-import { ChevLeftIcon, ChevRightIcon, TitleBar } from './ui'
+import { ChevLeftIcon, ChevRightIcon, IconButton, TitleBar } from './ui'
 import { UpdateBanner } from './components/UpdateBanner'
 import { Changelog } from './components/Changelog'
 import { TouchIdEntry } from './components/WalletTouchId'
@@ -111,9 +111,9 @@ export function App() {
 
   const left: ReactNode =
     route === 'wallet' ? (
-      <button type="button" className="titlebar-btn" onClick={() => setCollapsed((c) => !c)} aria-label="Toggle sidebar" title="Toggle sidebar">
+      <IconButton className="titlebar-btn" onClick={() => setCollapsed((c) => !c)} label="Toggle sidebar">
         {collapsed ? <ChevRightIcon size={18} /> : <ChevLeftIcon size={18} />}
-      </button>
+      </IconButton>
     ) : null
 
   // Title-bar connection chip: the dot mirrors the shared node status (green connected,

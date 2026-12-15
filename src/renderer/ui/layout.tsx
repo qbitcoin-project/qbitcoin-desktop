@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { IconButton } from './IconButton'
 import { MoonIcon, SunIcon } from './icons'
 
 // The window title bar (44px, always visible). Left: an inset reserving the macOS
@@ -22,9 +23,9 @@ export function TitleBar({
       <div className="titlebar-inset" />
       {left}
       <div className="titlebar-center">{center}</div>
-      <button type="button" className="titlebar-btn" onClick={onToggleTheme} aria-label="Toggle light and dark theme" title="Toggle theme">
+      <IconButton className="titlebar-btn" onClick={onToggleTheme} label="Toggle light and dark theme" hint="Toggle theme">
         {theme === 'dark' ? <MoonIcon size={18} /> : <SunIcon size={18} />}
-      </button>
+      </IconButton>
     </div>
   )
 }

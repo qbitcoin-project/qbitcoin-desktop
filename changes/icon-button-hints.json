@@ -1,0 +1,7 @@
+{
+  "id": "icon-button-hints",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Icon buttons now show their hint on keyboard focus as well as on hover."
+}

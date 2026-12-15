@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { FieldErrorContext } from './fields'
+import { IconButton } from './IconButton'
 import { CloseIcon } from './icons'
 import { LiveRegion } from './LiveRegion'
 
@@ -129,9 +130,9 @@ function ModalDialog({ onClose, title, subtitle, icon, width = 440, footer, busy
           </h1>
           {subtitle !== undefined && <div className="modal-sub">{subtitle}</div>}
         </div>
-        <button type="button" className="modal-close" aria-label="Close" disabled={locked} onClick={onClose}>
+        <IconButton className="modal-close" label="Close" disabled={locked} onClick={onClose}>
           <CloseIcon size={18} />
-        </button>
+        </IconButton>
       </div>
       {onSubmit !== undefined ? (
         <form

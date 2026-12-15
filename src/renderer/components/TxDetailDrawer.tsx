@@ -6,7 +6,7 @@ import { useAdvancedMode } from '../lib/prefs'
 import { disassembleScript } from '../lib/script'
 import { assetLabelFor } from '../lib/brandLabels'
 import { loadTxDetail, loadTxRaw, saveTxLabel, useAssetLabel, useBuildNetwork, useHistory, useTokens } from '../lib/walletData'
-import { Alert, ChevDownIcon, CloseIcon, CopyIcon, CopyValue, ExternalIcon, LabelInput, PencilIcon } from '../ui'
+import { Alert, ChevDownIcon, CloseIcon, CopyIcon, CopyValue, ExternalIcon, IconButton, LabelInput, PencilIcon } from '../ui'
 import { TxTypeBadge } from './TxTypeBadge'
 
 // Block explorer the "Explorer" button opens (brand-configured; hidden when the
@@ -96,9 +96,9 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
       >
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '16px 18px', borderBottom: '1px solid var(--border)' }}>
           <div style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>Transaction</div>
-          <button type="button" onClick={onClose} title="Close" aria-label="Close" className="content-refresh" style={{ width: 30, height: 30, padding: 0, justifyContent: 'center', border: 'none' }}>
+          <IconButton onClick={onClose} label="Close" className="content-refresh drawer-close">
             <CloseIcon size={18} />
-          </button>
+          </IconButton>
         </div>
 
         {/* The scroll container must NOT be the flex column itself: as a flex

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useFieldErrors } from '../lib/useFieldErrors'
 import { Button } from './Button'
 import { TextField } from './fields'
+import { IconButton } from './IconButton'
 import { TrashIcon } from './icons'
 import { Modal } from './Modal'
 
@@ -90,9 +91,9 @@ export function ContactDialog({
   const footer = (
     <>
       {onDelete !== undefined && (
-        <button type="button" className="modal-icon-action" aria-label="Delete contact" title="Delete" disabled={busy} onClick={() => void remove()}>
+        <IconButton className="modal-icon-action" label="Delete contact" hint="Delete" disabled={busy} onClick={() => void remove()}>
           <TrashIcon size={16} />
-        </button>
+        </IconButton>
       )}
       <Button variant="secondary" className="modal-action" disabled={busy} onClick={onClose}>
         Cancel

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type AriaAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
+import { IconButton } from './IconButton'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 export type FieldState = 'default' | 'error' | 'success'
@@ -119,14 +120,9 @@ export function PasswordField({ label, hint, state = 'default', error, id, 'aria
         <input id={fieldId} type={show ? 'text' : 'password'} autoComplete="current-password" {...rest} {...a11y}
           spellCheck={false} autoCorrect="off" autoCapitalize="none"
           onCopy={(event) => event.preventDefault()} onCut={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} />
-        <button
-          type="button"
-          className="field-affix-btn"
-          aria-label={show ? 'Hide password' : 'Show password'}
-          onClick={() => setShow((v) => !v)}
-        >
+        <IconButton className="field-affix-btn" label={show ? 'Hide password' : 'Show password'} onClick={() => setShow((v) => !v)}>
           {show ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-        </button>
+        </IconButton>
       </div>
       {hint !== undefined && <div id={`${fieldId}-hint`} className={hintClassName}>{hint}</div>}
       <FieldError fieldId={fieldId} error={error} />

@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { HistoryItem } from '../../shared/protocol'
 import { saveTxLabel } from '../lib/walletData'
-import { LabelInput, PencilIcon } from '../ui'
+import { IconButton, LabelInput, PencilIcon } from '../ui'
 import { TxTypeBadge } from './TxTypeBadge'
 
 // The editable top line of an activity row: the user's transaction label when set,
@@ -47,8 +47,7 @@ export function TxLabelLine({ tx, sub }: { tx: HistoryItem; sub: ReactNode }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink-900)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tx.label ?? fallback}</span>
         <TxTypeBadge txType={tx.txType} />
-        <button
-          type="button"
+        <IconButton
           ref={editButton}
           className="coin-pencil"
           onClick={(e) => {
@@ -56,12 +55,10 @@ export function TxLabelLine({ tx, sub }: { tx: HistoryItem; sub: ReactNode }) {
             setEditing(true)
           }}
           onKeyDown={(e) => e.stopPropagation()}
-          title="Edit transaction note"
-          aria-label="Edit transaction note"
-          style={{ flex: 'none', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', borderRadius: 6, cursor: 'pointer', color: 'var(--ink-500)' }}
+          label="Edit transaction note"
         >
           <PencilIcon size={13} />
-        </button>
+        </IconButton>
       </div>
       {sub}
     </>

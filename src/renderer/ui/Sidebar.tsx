@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useHint } from './IconButton'
 import { brand } from '../brand'
 import { Logo } from '../brand/Logo'
 
@@ -52,24 +53,35 @@ export function Sidebar({
       </div>
 
       {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className="nav-item"
-          data-active={item.id === active ? 'true' : undefined}
-          data-collapsed={collapsed ? 'true' : undefined}
-          aria-current={item.id === active ? 'page' : undefined}
-          aria-label={collapsed ? item.label : undefined}
-          title={collapsed ? item.label : undefined}
-          onClick={() => onNavigate(item.id)}
-        >
-          <span style={{ display: 'flex', width: 20, flex: 'none', justifyContent: 'center' }}>{item.icon}</span>
-          {!collapsed && item.label}
-        </button>
+        <NavButton key={item.id} label={item.label} icon={item.icon} collapsed={collapsed} active={item.id === active} onClick={() => onNavigate(item.id)} />
       ))}
 
       <div style={{ flex: 1 }} />
       {footer}
     </nav>
+  )
+}
+
+// One navigation row. Collapsed, it shows only its icon, so the label becomes
+// its name and its hint.
+export function NavButton({ label, icon, collapsed, active = false, onClick }: { label: string; icon: ReactNode; collapsed: boolean; active?: boolean; onClick: () => void }) {
+  const [trigger, hint] = useHint(collapsed ? label : undefined)
+  return (
+    <>
+      <button
+        type="button"
+        className="nav-item"
+        data-active={active ? 'true' : undefined}
+        data-collapsed={collapsed ? 'true' : undefined}
+        aria-current={active ? 'page' : undefined}
+        aria-label={collapsed ? label : undefined}
+        onClick={onClick}
+        {...trigger}
+      >
+        <span className="nav-item-icon">{icon}</span>
+        {!collapsed && label}
+      </button>
+      {hint}
+    </>
   )
 }

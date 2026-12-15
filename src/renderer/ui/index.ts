@@ -1,5 +1,6 @@
 // Barrel for the renderer UI kit. Screens import primitives from here.
 export { Button, repeatedClick, type ButtonSize, type ButtonVariant } from './Button'
+export { IconButton, useHint } from './IconButton'
 export { ContactDialog } from './ContactDialog'
 export { Modal } from './Modal'
 export { LiveRegion } from './LiveRegion'
@@ -49,7 +50,7 @@ export {
   WalletIcon,
 } from './icons'
 export { Logo } from '../brand/Logo'
-export { Sidebar, type NavItem } from './Sidebar'
+export { NavButton, Sidebar, type NavItem } from './Sidebar'
 export { Screen, Subtitle, Title, TitleBar } from './layout'
 export { PasswordStrength, passwordStrength } from './PasswordStrength'
 export { TokenGlyph, type TokenGlyphInput } from './tokenIcons'
