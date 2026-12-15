@@ -1,0 +1,7 @@
+{
+  "id": "coins-list-accessibility",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Coins now names each coin's controls and shows why a coin cannot be selected."
+}

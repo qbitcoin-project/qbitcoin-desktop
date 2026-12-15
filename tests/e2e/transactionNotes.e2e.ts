@@ -81,13 +81,13 @@ test('Escape also discards a coin label without persisting it', async () => {
   const { app, page } = await launchWalletUi()
   try {
     await page.getByRole('button', { name: 'Coins', exact: true }).click()
-    const edit = page.getByRole('button', { name: 'Edit label', exact: true }).first()
+    const edit = page.getByRole('button', { name: /^Edit label of / }).first()
     await edit.click()
     const input = page.getByRole('textbox', { name: 'Coin label', exact: true })
     await input.fill('Discard coin draft')
     await input.press('Escape')
     await expect(input).toHaveCount(0)
     await expect(edit).toBeFocused()
-    expect(await writes(page, 'setCoinLabel')).toHaveLength(0)
+    expect(await writes(page, 'setUtxoLabel')).toHaveLength(0)
   } finally { await app.close() }
 })

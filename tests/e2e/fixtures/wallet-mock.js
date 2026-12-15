@@ -128,7 +128,8 @@ const methods = {
     ] : [],
     ...(query.has('staking-index-error') ? { ownershipIncomplete: true } : {}) }),
   setTxLabel: (_txid, label) => { transaction.label = label || undefined },
-  setCoinLabel: () => {},
+  setUtxoLabel: () => {},
+  setUtxoFrozen: () => {},
   listContacts: () => contacts.map((contact) => ({ ...contact })),
   addContact: (name, contactAddress) => {
     if (name === 'unsaved') throw new Error('Could not save the contact.')

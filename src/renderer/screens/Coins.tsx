@@ -1,11 +1,12 @@
 import { ordinaryCoinAvailable } from '../../shared/coinAvailability'
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import type { UtxoView } from '../../shared/protocol'
 import { isMature } from '../../shared/maturity'
 import { formatNative, formatToken, tokenLabels } from '../lib/format'
 import { wallet } from '../lib/wallet'
 import { invalidate, mutateCoins, useAssetLabel, useCoins, useTokens } from '../lib/walletData'
-import { Button, CheckIcon, LabelInput, PencilIcon, Pill, Screen, SearchIcon, SendIcon, SnowIcon } from '../ui'
+import { Button, IconButton, LabelInput, PencilIcon, Pill, Screen, SearchIcon, SendIcon, SnowIcon } from '../ui'
+import './Coins.css'
 
 type Filter = 'all' | 'spendable' | 'frozen' | 'tokens'
 const FILTERS: readonly (readonly [Filter, string])[] = [
@@ -107,91 +108,67 @@ export function Coins({ onSendSelected }: { onSendSelected: (outpoints: string[]
 
   return (
     <Screen>
-      <div style={{ padding: 40, maxWidth: 880, width: '100%', margin: '0 auto' }}>
-        {/* Stats */}
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 18 }}>
-          <StatCard label="Spendable" value={formatNative(spendableTotal.toString())} unit minWidth={160} />
-          {maturingTotal > 0n && <StatCard label="Maturing" value={formatNative(maturingTotal.toString())} unit minWidth={160} />}
-          <StatCard label="Frozen" value={formatNative(frozenTotal.toString())} unit minWidth={160} tone="frozen" icon={<SnowIcon size={13} />} />
-          <StatCard label="Coins" value={String(nativeCoins.length)} minWidth={120} />
-        </div>
+      <div className="coins">
+        <dl className="coin-stats">
+          <StatCard label="Spendable" value={formatNative(spendableTotal.toString())} unit />
+          {maturingTotal > 0n && <StatCard label="Maturing" value={formatNative(maturingTotal.toString())} unit />}
+          <StatCard label="Frozen" value={formatNative(frozenTotal.toString())} unit tone="frozen" icon={<SnowIcon size={13} />} />
+          <StatCard label="Coins" value={String(nativeCoins.length)} narrow />
+        </dl>
 
-        {/* Controls */}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {FILTERS.map(([key, label]) => {
-              const active = filter === key
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilter(key)}
-                  style={{ padding: '7px 13px', borderRadius: 999, fontSize: 12.5, fontWeight: 500, cursor: 'pointer', border: active ? '1px solid transparent' : '1px solid var(--border-s)', background: active ? 'var(--primary)' : 'transparent', color: active ? 'var(--on-primary)' : 'var(--ink-700)' }}
-                >
-                  {label}
-                </button>
-              )
-            })}
+        <div className="coin-controls">
+          <div className="coin-filters" role="group" aria-label="Filter coins">
+            {FILTERS.map(([key, label]) => (
+              <button key={key} type="button" className="coin-filter" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                {label}
+              </button>
+            ))}
           </div>
-          <div style={{ flex: 1 }} />
-          <div className="field-wrap" style={{ height: 38, padding: '0 12px', minWidth: 200 }}>
-            <span style={{ display: 'flex', color: 'var(--ink-500)' }}>
-              <SearchIcon size={16} />
-            </span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search label or address"
-              aria-label="Search coins"
-              style={{ fontSize: 13 }}
-            />
+          <div className="field-wrap coin-search">
+            <SearchIcon size={16} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search label or address" aria-label="Search coins" />
           </div>
         </div>
 
-        {shownError !== null && (
-          <div className="field-hint field-hint--error" style={{ marginBottom: 12 }}>
-            {shownError}
-          </div>
-        )}
+        {shownError !== null && <div role="alert" className="field-hint field-hint--error coins-error">{shownError}</div>}
 
-        {/* List */}
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
+        <div className="coin-card">
           {coins === null ? (
-            <div style={{ padding: '24px 18px', fontSize: 13, color: 'var(--ink-500)' }}>Loading…</div>
+            <div className="coin-loading">Loading…</div>
           ) : filtered.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '56px 20px', color: 'var(--ink-500)' }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-700)' }}>No coins yet</div>
-              <div style={{ fontSize: 13, marginTop: 6 }}>Nothing matches this filter. Receive {asset} to create your first UTXO.</div>
+            <div className="coin-empty">
+              <div className="coin-empty-title">No coins yet</div>
+              <div>Nothing matches this filter. Receive {asset} to create your first UTXO.</div>
             </div>
           ) : (
-            filtered.map((coin) => {
-              const tb = coin.tokenId !== undefined ? tokenById.get(coin.tokenId) : undefined
-              const tokenAsset: TokenAsset | undefined =
-                coin.tokenId !== undefined ? { ticker: tb !== undefined ? tokenLabels(tb).ticker : 'Token', decimals: tb?.decimals ?? 6 } : undefined
-              return (
-                <CoinRow
-                  key={coin.outpoint}
-                  coin={coin}
-                  tokenAsset={tokenAsset}
-                  selected={selected.has(coin.outpoint)}
-                  onToggleSelect={() => toggleSelect(coin.outpoint)}
-                  onLabel={(l) => void saveLabel(coin.outpoint, l)}
-                  onToggleFreeze={() => void setFrozen(coin, !coin.frozen)}
-                />
-              )
-            })
+            <ul className="coin-list" aria-label="Coins">
+              {filtered.map((coin) => {
+                const tb = coin.tokenId !== undefined ? tokenById.get(coin.tokenId) : undefined
+                const tokenAsset: TokenAsset | undefined =
+                  coin.tokenId !== undefined ? { ticker: tb !== undefined ? tokenLabels(tb).ticker : 'Token', decimals: tb?.decimals ?? 6 } : undefined
+                return (
+                  <CoinRow
+                    key={coin.outpoint}
+                    coin={coin}
+                    tokenAsset={tokenAsset}
+                    selected={selected.has(coin.outpoint)}
+                    onToggleSelect={() => toggleSelect(coin.outpoint)}
+                    onLabel={(l) => void saveLabel(coin.outpoint, l)}
+                    onToggleFreeze={() => void setFrozen(coin, !coin.frozen)}
+                  />
+                )
+              })}
+            </ul>
           )}
         </div>
 
-        {/* Floating selection bar */}
         {selected.size > 0 && (
-          <div style={{ position: 'sticky', bottom: 26, display: 'flex', justifyContent: 'center', marginTop: 24, pointerEvents: 'none' }}>
-            <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 14, padding: '10px 12px 10px 18px', borderRadius: 14, background: 'var(--card-el)', border: '1px solid var(--border-s)', boxShadow: 'var(--shadow)' }}>
-              <div style={{ fontSize: 13, color: 'var(--ink-700)', whiteSpace: 'nowrap' }}>
-                <span style={{ fontWeight: 600, color: 'var(--ink-900)' }}>{selected.size} selected</span> ·{' '}
-                <span style={{ fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums' }}>{formatNative(selectedTotal.toString())} {asset}</span>
+          <div className="coin-selection">
+            <div className="coin-selection-bar" role="group" aria-label="Selected coins">
+              <div className="coin-selection-text">
+                <strong>{selected.size} selected</strong> · <span className="coin-selection-total">{formatNative(selectedTotal.toString())} {asset}</span>
               </div>
-              <div style={{ width: 1, height: 22, background: 'var(--border)' }} />
+              <div className="coin-selection-rule" />
               <Button size="sm" onClick={() => onSendSelected([...selected])}>
                 <SendIcon size={16} />
                 Send selected
@@ -211,21 +188,31 @@ export function Coins({ onSendSelected }: { onSendSelected: (outpoints: string[]
   )
 }
 
-function StatCard({ label, value, unit = false, minWidth, tone, icon }: { label: string; value: string; unit?: boolean; minWidth: number; tone?: 'frozen'; icon?: ReactNode }) {
-  const valueColor = tone === 'frozen' ? 'var(--frozen)' : 'var(--ink-900)'
+function StatCard({ label, value, unit = false, narrow = false, tone, icon }: { label: string; value: string; unit?: boolean; narrow?: boolean; tone?: 'frozen'; icon?: ReactNode }) {
   const asset = useAssetLabel()
   return (
-    <div style={{ flex: 1, minWidth, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, padding: '15px 18px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--ink-500)', fontWeight: 500 }}>
-        {tone === 'frozen' && <span style={{ display: 'flex', color: 'var(--frozen)' }}>{icon}</span>}
+    <div className={narrow ? 'coin-stat coin-stat--narrow' : 'coin-stat'} data-tone={tone}>
+      <dt>
+        {icon}
         {label}
-      </div>
-      <div style={{ fontSize: 21, fontWeight: 600, fontFamily: 'var(--display-font)', fontVariantNumeric: 'tabular-nums', color: valueColor, marginTop: 5 }}>
+      </dt>
+      <dd>
         {value}
-        {unit && <span style={{ fontSize: 13, color: 'var(--ink-500)', fontWeight: 600 }}> {asset}</span>}
-      </div>
+        {unit && <span className="coin-stat-unit"> {asset}</span>}
+      </dd>
     </div>
   )
+}
+
+// Why a coin cannot be picked for a send. A frozen coin already shows its pill,
+// so that reason is only read out.
+function blockers(coin: UtxoView, token: boolean): readonly string[] {
+  const notes: string[] = []
+  if (token) notes.push('Tokens are sent from the Tokens panel, not coin control')
+  if (coin.delegated) notes.push('Staking · unstake before sending')
+  if (coin.reservedBy !== undefined) notes.push('Reserved by a pending transaction')
+  if (coin.availabilityUnknown) notes.push('Spending unavailable · restore staking data')
+  return notes
 }
 
 function CoinRow({
@@ -246,26 +233,28 @@ function CoinRow({
   const [editing, setEditing] = useState(false)
   const editButton = useRef<HTMLButtonElement>(null)
   const asset = useAssetLabel()
-  const pq = coin.algo === 'falcon512'
-  const primary = coin.label ?? coin.address
+  const id = useId()
+  const name = coin.label ?? coin.address
+  const amount = tokenAsset !== undefined ? `${formatToken(coin.tokenAmountAtomic ?? '0', tokenAsset.decimals)} ${tokenAsset.ticker}` : `${formatNative(coin.valueAtomic)} ${asset}`
   // Token UTXOs aren't selectable for coin-control (which builds a native send); they
   // can still be labelled and frozen.
   const selectable = ordinaryCoinAvailable(coin) && !coin.maturityUnknown && tokenAsset === undefined
+  const notes = blockers(coin, tokenAsset !== undefined)
+  const immature = !isMature(coin)
+  const described = [notes.length > 0 ? `${id}-notes` : '', coin.frozen ? `${id}-frozen` : '', immature ? `${id}-maturity` : ''].filter(Boolean).join(' ')
   return (
-    <div className="coin-row" style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '12px 16px', borderTop: '1px solid var(--border)', boxShadow: `inset 3px 0 0 ${coin.frozen ? 'var(--frozen)' : 'transparent'}` }}>
-      <button
-        type="button"
-        onClick={onToggleSelect}
+    <li className="coin-row" data-frozen={coin.frozen ? 'true' : undefined}>
+      <input
+        type="checkbox"
+        className="coin-check"
+        checked={selected}
         disabled={!selectable}
-        aria-label="Select coin"
-        aria-pressed={selected}
-        title={tokenAsset !== undefined ? 'Tokens are sent from the Tokens panel, not coin control' : coin.frozen ? 'Frozen — unfreeze to select' : coin.maturityUnknown ? 'Maturity could not be verified' : !isMature(coin) ? 'Maturing — confirmation will wait' : undefined}
-        style={{ flex: 'none', width: 20, height: 20, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: selectable ? 'pointer' : 'not-allowed', color: 'var(--on-primary)', border: selected ? 'none' : '1.5px solid var(--border-s)', background: selected ? 'var(--primary)' : 'transparent', opacity: selectable ? 1 : 0.4 }}
-      >
-        {selected && <CheckIcon size={13} />}
-      </button>
+        onChange={onToggleSelect}
+        aria-label={`Select ${name}, ${amount}`}
+        aria-describedby={described === '' ? undefined : described}
+      />
 
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="coin-main">
         {editing ? (
           <LabelInput
             compact
@@ -277,49 +266,43 @@ function CoinRow({
             onCancel={() => { setEditing(false); requestAnimationFrame(() => editButton.current?.focus()) }}
             placeholder="Add label"
             aria-label="Coin label"
-            style={{ background: 'var(--card-el)' }}
           />
         ) : (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              {coin.delegated && <span>Staking · unstake before sending</span>}
-              {coin.reservedBy !== undefined && <span title={coin.reservedBy}>Reserved by a pending transaction</span>}
-              {coin.availabilityUnknown && <span>Spending unavailable · restore staking data</span>}
-              <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink-900)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 240 }}>{primary}</span>
-              <button type="button" ref={editButton} className="coin-pencil" onClick={() => setEditing(true)} title="Edit label" aria-label="Edit label" style={{ flex: 'none', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', borderRadius: 6, cursor: 'pointer', color: 'var(--ink-500)' }}>
+            <div className="coin-line">
+              <span className="coin-name">{name}</span>
+              <IconButton ref={editButton} className="coin-pencil" onClick={() => setEditing(true)} label={`Edit label of ${name}`} hint="Edit label">
                 <PencilIcon size={13} />
-              </button>
+              </IconButton>
               {coin.frozen && (
                 <Pill tone="frozen" icon={<SnowIcon size={13} />}>
                   Frozen
                 </Pill>
               )}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 3 }}>
-              <span style={{ fontSize: 12, fontFamily: 'var(--mono)', color: coin.frozen ? 'var(--ink-300)' : 'var(--ink-500)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{coin.address}</span>
-              {pq && <Pill tone="pq">PQ</Pill>}
+            <div className="coin-line coin-line--sub">
+              <span className="coin-address">{coin.address}</span>
+              {coin.algo === 'falcon512' && <Pill tone="pq">PQ</Pill>}
             </div>
+            {notes.length > 0 && (
+              <div id={`${id}-notes`} className="coin-notes" title={coin.reservedBy}>
+                {notes.map((note) => <span key={note}>{note}</span>)}
+              </div>
+            )}
+            {coin.frozen && <span id={`${id}-frozen`} className="sr-only">Frozen, unfreeze to select</span>}
           </>
         )}
       </div>
 
-      <div style={{ textAlign: 'right', flex: 'none' }}>
-        <div style={{ fontSize: 14, fontWeight: 600, fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-900)' }}>
-          {tokenAsset !== undefined ? `${formatToken(coin.tokenAmountAtomic ?? '0', tokenAsset.decimals)} ${tokenAsset.ticker}` : `${formatNative(coin.valueAtomic)} ${asset}`}
-        </div>
-        <div style={{ fontSize: 11.5, marginTop: 2, color: coin.confirmations > 0 ? 'var(--ink-500)' : 'var(--warning)' }}>{coin.confirmations > 0 ? `${String(coin.confirmations)} conf` : 'Pending'}</div>
-        {!isMature(coin) && <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 4 }}>{coin.maturityUnknown ? 'Maturity unavailable' : `Matures at ${new Date(coin.maturesAt! * 1000).toLocaleString()}`}</div>}
+      <div className="coin-value">
+        <div className="coin-amount">{amount}</div>
+        <div className="coin-confirmations" data-pending={coin.confirmations > 0 ? undefined : 'true'}>{coin.confirmations > 0 ? `${String(coin.confirmations)} conf` : 'Pending'}</div>
+        {immature && <div id={`${id}-maturity`} className="coin-maturity">{coin.maturityUnknown ? 'Maturity unavailable' : `Matures at ${new Date(coin.maturesAt! * 1000).toLocaleString()}`}</div>}
       </div>
 
-      <button
-        type="button"
-        onClick={onToggleFreeze}
-        title={coin.frozen ? 'Unfreeze' : 'Freeze'}
-        aria-label={coin.frozen ? 'Unfreeze coin' : 'Freeze coin'}
-        style={{ flex: 'none', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, cursor: 'pointer', border: coin.frozen ? '1px solid transparent' : '1px solid var(--border)', background: coin.frozen ? 'var(--frozen-soft)' : 'transparent', color: coin.frozen ? 'var(--frozen)' : 'var(--ink-500)' }}
-      >
+      <IconButton className="coin-freeze" onClick={onToggleFreeze} label={`Freeze ${name}`} hint={coin.frozen ? 'Unfreeze' : 'Freeze'} aria-pressed={coin.frozen}>
         <SnowIcon size={16} />
-      </button>
-    </div>
+      </IconButton>
+    </li>
   )
 }
