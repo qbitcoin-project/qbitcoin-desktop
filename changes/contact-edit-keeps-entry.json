@@ -1,0 +1,7 @@
+{
+  "id": "contact-edit-keeps-entry",
+  "scope": "shared",
+  "type": "fixed",
+  "bump": "patch",
+  "text": "Editing a contact with an invalid address no longer removes the contact."
+}

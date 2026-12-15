@@ -987,11 +987,9 @@ function ContactsCard() {
         initialAddress={editing?.address ?? ''}
         onSubmit={async (name, address) => {
           // Contacts are keyed by address: addContact also renames an existing one.
-          // If the address itself changed during an edit, drop the old entry first.
-          if (editing !== null && editing.address !== address) {
-            await wallet.removeContact(editing.address)
-          }
-          setContacts(await wallet.addContact(name, address))
+          // A changed address is saved first, so a refused one leaves the old entry in place.
+          const saved = await wallet.addContact(name, address)
+          setContacts(editing !== null && editing.address !== address ? await wallet.removeContact(editing.address) : saved)
         }}
         onDelete={
           editing !== null

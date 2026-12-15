@@ -133,7 +133,14 @@ const methods = {
   addContact: (name, contactAddress) => {
     if (name === 'unsaved') throw new Error('Could not save the contact.')
     if (contactAddress === 'not-an-address') throw refused('address', 'That does not look like a valid address.')
-    contacts.push({ name, address: contactAddress })
+    const known = contacts.find((contact) => contact.address === contactAddress)
+    if (known) known.name = name
+    else contacts.push({ name, address: contactAddress })
+    return contacts.map((contact) => ({ ...contact }))
+  },
+  removeContact: (contactAddress) => {
+    const at = contacts.findIndex((contact) => contact.address === contactAddress)
+    if (at !== -1) contacts.splice(at, 1)
     return contacts.map((contact) => ({ ...contact }))
   },
   listTokens: () => [token],

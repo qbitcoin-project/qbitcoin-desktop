@@ -342,3 +342,30 @@ test('fixed HD staking addresses are mentioned only where the brand derives them
     } finally { await app.close() }
   }
 })
+
+test('a contact survives an edit whose new address is refused', async () => {
+  const { app, page } = await launchWalletUi('contacts=1')
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const edit = page.getByRole('button', { name: 'Edit contact Bob', exact: true })
+    const contact = page.getByRole('dialog', { name: 'Edit contact', exact: true })
+    const address = contact.getByLabel('Contact address', { exact: true })
+    await edit.click()
+    await address.fill('not-an-address')
+    await address.press('Enter')
+    await expect(address).toHaveAccessibleDescription('Error: That does not look like a valid address.')
+    expect(await calls(page, 'removeContact')).toBe(0)
+    await contact.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(contact).toHaveCount(0)
+    await expect(edit).toHaveAccessibleDescription('bob-test-address')
+
+    // An accepted address replaces the old entry.
+    await edit.click()
+    await address.fill('bob-new-address')
+    await address.press('Enter')
+    await expect(contact).toHaveCount(0)
+    await expect(edit).toHaveAccessibleDescription('bob-new-address')
+    await expect(page.getByRole('button', { name: /^Edit contact / })).toHaveCount(2)
+    await expect(page.getByText('bob-test-address', { exact: true })).toHaveCount(0)
+  } finally { await app.close() }
+})
