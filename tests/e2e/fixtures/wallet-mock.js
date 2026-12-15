@@ -165,7 +165,7 @@ const methods = {
   },
   stakingBuildFunding: (request) => {
     if (request.algo !== 'ecdsa' && request.algo !== 'falcon512') throw new Error('Invalid owner')
-    if (!request.max && BigInt(request.amountAtomic) + 1000n > 100000000n) throw new Error('Not enough balance to cover this amount plus the network fee.')
+    if (!request.max && BigInt(request.amountAtomic) + 1000n > 100000000n) throw refused('amount', 'Not enough balance to cover this amount plus the network fee.')
     const entry = stakingAddresses.find((a) => a.algo === request.algo)
     stakingDraft = { draftId: `funding-${stakingOperations.length}`, kind: 'funding', address: entry.address, destination: entry.address, algo: request.algo,
       amountAtomic: request.max ? '99999000' : request.amountAtomic, feeAtomic: '1000', changeAtomic: request.max ? '0' : (100000000n - BigInt(request.amountAtomic) - 1000n).toString(),
@@ -179,7 +179,10 @@ const methods = {
     if (query.has('staking-withdrawal-error')) throw new Error('Refresh the balance before preparing a return.')
     const entry = stakingAddresses.find((a) => a.address === selected)
     const amount = request.tokenId ? 0n : request.max ? 9999000n : BigInt(request.amountAtomic)
-    if (amount + 1000n > BigInt(entry.matureAtomic)) throw new Error('Not enough balance to cover this amount plus the network fee.')
+    if (amount + 1000n > BigInt(entry.matureAtomic)) {
+      const message = 'Not enough balance to cover this amount plus the network fee.'
+      throw request.max ? new Error(message) : refused('amount', message)
+    }
     const change = 10000000n - amount - 1000n
     stakingDraft = { draftId: `withdrawal-${stakingOperations.length}`, kind: 'withdrawal', address: selected, destination: `ordinary-return-${entry.algo}`,
       ...(request.tokenId ? { tokenId: request.tokenId, tokenAmountAtomic: '123', remainingTokenAmountAtomic: '0' } : {}),

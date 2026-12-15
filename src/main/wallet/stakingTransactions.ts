@@ -18,6 +18,9 @@ export function stakingDraftBytes(unsigned: UnsignedTx, pool: readonly Spendable
   return draftSizeUpperBound(pool, unsigned)
 }
 
+/** The typed amount needs more inputs than one transaction can carry. */
+export class AmountTooLargeError extends Error {}
+
 export function buildStakingFunding(args: {
   pool: readonly SpendableUtxo[]; address: string; ownerHash: Uint8Array; amount: bigint;
   max: boolean; feeRate: number; changeAddresses: Readonly<Record<ChangeBranch, string>>; maxBytes?: number
@@ -30,7 +33,7 @@ export function buildStakingFunding(args: {
       i === 0 ? { ...o, data: toHex(delegationMark(args.ownerHash)) } : o) }
     const required = feeForDraft(args.pool, unsigned, args.feeRate)
     if (built.feeAtomic >= required) {
-      if (stakingDraftBytes(unsigned, args.pool) > Math.min(args.maxBytes ?? STAKING_MAX_TX_BYTES, STAKING_MAX_TX_BYTES)) throw new Error('This transaction is too large. Select a smaller source or delegate a smaller amount.')
+      if (stakingDraftBytes(unsigned, args.pool) > Math.min(args.maxBytes ?? STAKING_MAX_TX_BYTES, STAKING_MAX_TX_BYTES)) throw new AmountTooLargeError('This transaction is too large. Select a smaller source or delegate a smaller amount.')
       return { ...built, unsigned }
     }
     fee = required > fee ? required : fee + 1n
@@ -50,7 +53,7 @@ export function buildStakingWithdrawal(args: {
     const required = feeForDraft(args.pool, built.unsigned, args.feeRate)
     if (built.feeAtomic >= required) {
       if (stakingDraftBytes(built.unsigned, args.pool) > Math.min(args.maxBytes ?? STAKING_MAX_TX_BYTES, STAKING_MAX_TX_BYTES)) {
-        throw new Error('This unstake is too large for one transaction. Choose a smaller amount or use Max to review the first part.')
+        throw new AmountTooLargeError('This unstake is too large for one transaction. Choose a smaller amount or use Max to review the first part.')
       }
       return built
     }

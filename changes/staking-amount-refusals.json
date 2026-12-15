@@ -1,0 +1,7 @@
+{
+  "id": "staking-amount-refusals",
+  "scope": "qbitcoin",
+  "type": "changed",
+  "bump": "patch",
+  "text": "A staking amount the wallet refuses is now reported under its field."
+}

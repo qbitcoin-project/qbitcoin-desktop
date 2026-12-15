@@ -5,7 +5,7 @@ import type { StakingAddressView, StakingAlgo, StakingOwnerAlgo, StakingFundingR
 import type { DelegateProfile } from './delegationTypes'
 import { decodeAddress } from '../crypto'
 import { isMature } from '../../shared/maturity'
-import { buildTokenSendWithFee, feeForInputs, type ChangeBranch, type SpendableUtxo, type UnsignedInput, type UnsignedTx } from './buildTx'
+import { buildTokenSendWithFee, feeForInputs, InsufficientFundsError, type ChangeBranch, type SpendableUtxo, type UnsignedInput, type UnsignedTx } from './buildTx'
 import { decodeDelegatePubkeyhash, delegationAddress, delegationMark, delegationScripthash, encodeDelegatePubkeyhash, ownerPubkeyhash } from './delegation'
 import { DelegationOperationManager, reservesStakingInputs, type DelegationOperationReader } from './DelegationOperationManager'
 import type { DelegationJournal, DelegationOperation, DelegationRecord, DelegationStore } from './delegationStore'
@@ -14,8 +14,10 @@ import type { GatheredUtxo } from './spendable'
 import { toCryptoTransaction, type SignedTx } from './signTx'
 import { SpendCoordinator } from './SpendCoordinator'
 import { hasFixedStakingAddresses, stakingDerivation, type StakingOwner } from './stakingKeys'
-import { buildStakingFunding, buildStakingWithdrawal, delegatedInputBytes, signStakingWithdrawal, stakingDraftBytes, STAKING_MAX_TX_BYTES, withdrawalParts } from './stakingTransactions'
+import { AmountTooLargeError, buildStakingFunding, buildStakingWithdrawal, delegatedInputBytes, signStakingWithdrawal, stakingDraftBytes, STAKING_MAX_TX_BYTES, withdrawalParts } from './stakingTransactions'
 import { buildWithChange } from './buildWithChange'
+import { refusedLater } from './inputErrors'
+import { FieldInputError } from '../../shared/fieldError'
 import { feeForBytes } from './txSize'
 import { StakingHistory } from './StakingHistory'
 import { STAKE_MATURITY } from '../brand/staking'
@@ -56,6 +58,11 @@ const publicOperation = (op: DelegationOperation): StakingOperationView => ({
   autoRetry: op.autoRetry, settled: op.settled,
   tokenId: op.tokenId, tokenAmountAtomic: op.tokenAmountAtomic, recoveryOf: op.recoveryOf,
 })
+
+// With Max the wallet picks the amount, so a shortfall is not about what the user typed.
+const aboutAmount = (error: unknown): boolean => error instanceof InsufficientFundsError || error instanceof AmountTooLargeError
+const typedAmount = <T>(max: boolean, work: () => Promise<T>): Promise<T> => max ? work() : refusedLater('amount', work, aboutAmount)
+const belowMinimum = (max: boolean, message: string): Error => max ? new Error(message) : new FieldInputError('amount', message)
 
 export class DelegationService {
   private journal: DelegationJournal | null = null
@@ -355,7 +362,8 @@ export class DelegationService {
     return this.deps.coordinator.run(async () => {
       this.draft = null
       await this.ensure()
-      if (!['ecdsa', 'falcon512'].includes(request.algo) || !/^\d+$/.test(request.amountAtomic) || request.amountAtomic.length > 24) throw new Error('Enter a valid staking amount and algorithm.')
+      if (!['ecdsa', 'falcon512'].includes(request.algo)) throw new Error('Enter a valid staking amount and algorithm.')
+      if (!/^\d+$/.test(request.amountAtomic) || request.amountAtomic.length > 24) throw new FieldInputError('amount', 'Enter a valid staking amount and algorithm.')
       const info = await this.info()
       if (!info.fundingEnabled) throw new Error(info.notice ?? 'Staking funding is not available.')
       const record = this.data().records.find((r) => r.owner.algo === request.algo && this.profile(r)?.status === 'active' &&
@@ -365,12 +373,12 @@ export class DelegationService {
       const parts = request.max === true ? withdrawalParts(all, record.address, this.deps.maxTxBytes, delegationMark(fromHex(record.ownerHashHex))) : [all]
       const pool = parts[0] ?? []
       const feeRate = await this.deps.wallet.feeRate()
-      const { built, addresses } = await buildWithChange(record.address, (changeFor) => buildStakingFunding({
+      const { built, addresses } = await typedAmount(request.max === true, () => buildWithChange(record.address, (changeFor) => buildStakingFunding({
         pool, address: record.address, ownerHash: fromHex(record.ownerHashHex), amount: BigInt(request.amountAtomic),
         max: request.max === true, feeRate, changeAddresses: { ecdsa: changeFor('ecdsa'), falcon512: changeFor('falcon512') }, maxBytes: this.deps.maxTxBytes,
-      }), (algo) => this.deps.wallet.changeAddress(algo))
+      }), (algo) => this.deps.wallet.changeAddress(algo)))
       this.check()
-      if (built.amountAtomic < BigInt(info.minimumAtomic ?? '0')) throw new Error(`The marked output must contain at least ${info.minimumAtomic} atomic units for this service profile.`)
+      if (built.amountAtomic < BigInt(info.minimumAtomic ?? '0')) throw belowMinimum(request.max === true, `The marked output must contain at least ${info.minimumAtomic} atomic units for this service profile.`)
       const preview: StakingPreview = { draftId: randomUUID(), kind: 'funding', address: record.address, algo: record.owner.algo,
         amountAtomic: built.amountAtomic.toString(), feeAtomic: built.feeAtomic.toString(), changeAtomic: built.changeAtomic.toString(), destination: record.address,
         sourceLabel: request.sourceAddress ?? 'Ordinary coins in this wallet', inputAlgorithms: [...new Set(built.unsigned.inputs.map((i) => i.algo))],
@@ -393,8 +401,8 @@ export class DelegationService {
     return this.deps.coordinator.run(async () => {
       this.draft = null
       await this.ensure()
-      if (!/^\d+$/.test(request.amountAtomic) || request.amountAtomic.length > 24 ||
-        (request.max !== undefined && typeof request.max !== 'boolean')) throw new Error('Enter a valid unstake amount.')
+      if (request.max !== undefined && typeof request.max !== 'boolean') throw new Error('Enter a valid unstake amount.')
+      if (!/^\d+$/.test(request.amountAtomic) || request.amountAtomic.length > 24) throw new FieldInputError('amount', 'Enter a valid unstake amount.')
       const address = request.address
       const record = this.data().records.find((r) => r.address === address)
       if (record === undefined) throw new Error('This delegation does not belong to this wallet.')
@@ -408,8 +416,8 @@ export class DelegationService {
       if (pool.length === 0) throw new Error('No staking coins are available to unstake now. Wait for confirmation or maturity, and check pending operations or frozen coins.')
       const parts = request.max === true ? withdrawalParts(pool, destination, this.deps.maxTxBytes) : [pool]
       const selected = parts[0]!
-      const built = buildStakingWithdrawal({ pool: selected, address, destination, amount: BigInt(request.amountAtomic),
-        max: request.max === true, feeRate, maxBytes: this.deps.maxTxBytes })
+      const built = await typedAmount(request.max === true, async () => buildStakingWithdrawal({ pool: selected, address, destination, amount: BigInt(request.amountAtomic),
+        max: request.max === true, feeRate, maxBytes: this.deps.maxTxBytes }))
       const byId = new Map(pool.map((u) => [outpoint(u), u]))
       const earliest = Math.max(0, ...built.unsigned.inputs.map((i) => byId.get(`${i.prevTxid}:${i.vout}`)?.maturesAt ?? 0))
       const remaining = parts.slice(1).flat().reduce((s, u) => s + u.value, 0n)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { inputField } from '../../shared/fieldError'
 import type { StakingAlgo, StakingInfo, StakingOperationView, StakingPreview, StakingResult, StakingSnapshot } from '../../shared/staking'
 import { AttentionStrip, StakingActivity, type OperationActions } from '../components/staking/StakingActivity'
 import { StakingDialog, type AmountForm, type DelegateForm, type DialogMode, type DialogStep } from '../components/staking/StakingDialog'
@@ -178,22 +179,30 @@ export function Staking({ refreshKey = 0, helpKey = 0 }: { refreshKey?: number; 
     }
     return filled
   }
-  function review(atomic: bigint, max: boolean): void {
+  /** Resolves to a refusal of the amount: the form shows that one under its field. */
+  async function review(atomic: bigint, max: boolean): Promise<unknown> {
+    let refusal: unknown
+    const build = <T,>(work: Promise<T>): Promise<T | null> => work.catch((e: unknown) => {
+      if (inputField(e) !== 'amount') throw e
+      refusal = e
+      return null
+    })
     if (dialog?.kind === 'delegate') {
       const algo = delegateForm.algo
-      void perform('dialog', async () => {
-        const next = await wallet.stakingBuildFunding({ algo, amountAtomic: max ? '0' : atomic.toString(), max })
-        if (alive.current) { setPreview(next); setStep('review') }
+      await perform('dialog', async () => {
+        const next = await build(wallet.stakingBuildFunding({ algo, amountAtomic: max ? '0' : atomic.toString(), max }))
+        if (alive.current && next !== null) { setPreview(next); setStep('review') }
       })
     } else if (dialog?.kind === 'unstake') {
       const address = dialog.address
-      void perform('dialog', async () => {
-        const next = await wallet.stakingBuildWithdrawal({ address, amountAtomic: atomic.toString(), max })
+      await perform('dialog', async () => {
+        const next = await build(wallet.stakingBuildWithdrawal({ address, amountAtomic: atomic.toString(), max }))
         // Never show a review for a key the dialog no longer targets.
         const current = openDialog.current
-        if (alive.current && current?.kind === 'unstake' && current.address === address) { setPreview(next); setStep('review') }
+        if (alive.current && next !== null && current?.kind === 'unstake' && current.address === address) { setPreview(next); setStep('review') }
       })
     }
+    return alive.current ? refusal : undefined
   }
   function confirm(): void {
     if (preview === null) return

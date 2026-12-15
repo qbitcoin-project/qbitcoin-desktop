@@ -35,7 +35,8 @@ export function StakingDialog(props: {
   onChooseAddress: (address: string) => void
   /** Calculates Max without a review; resolves to the filled amount when it succeeds. */
   onMax: () => Promise<boolean>
-  onReview: (atomic: bigint, max: boolean) => void
+  /** Resolves to the refusal of the amount, when that is why there is no review. */
+  onReview: (atomic: bigint, max: boolean) => Promise<unknown>
   onBack: () => void; onConfirm: () => void; onDone: () => void; onClose: () => void
 }) {
   const { mode, step, busy, preview, onClose } = props
@@ -146,18 +147,19 @@ function Steps({ step }: { step: DialogStep }) {
 function useAmountErrors(value: string, validation: { error: string | null }, amountRef: RefObject<HTMLInputElement | null>) {
   const errors = { amount: validation.error ?? (value.trim() === '' ? 'Enter an amount or use Max.' : null) }
   const check = useFieldErrors(errors)
-  const { ref, onInput, onBlur } = check.field('amount')
+  const { ref, onInput, onBlur, error: shownError } = check.field('amount')
   const inputRef = useCallback((node: HTMLInputElement | null) => {
     amountRef.current = node
     ref(node)
   }, [amountRef, ref])
-  return { error: errors.amount, shown: check.visible('amount'), inputRef, onInput, onBlur, submit: check.submit, clear: () => check.clear('amount') }
+  return { error: shownError ?? errors.amount, shown: shownError !== null, inputRef, onInput, onBlur, submit: check.submit, clear: () => check.clear('amount'),
+    refused: (error: unknown): void => { if (error !== undefined) check.report(error, { amount: 'amount' }) } }
 }
 
 function DelegateFormView({ info, fmt, ordinaryAtomic, busy, error, delegateForm: form, onDelegateForm, onMax, onReview, formId, amountRef }: {
   info: StakingInfo; fmt: StakingFormat; ordinaryAtomic?: string; busy: boolean; error: string | null
   delegateForm: DelegateForm; onDelegateForm: (form: DelegateForm) => void
-  onMax: () => Promise<boolean>; onReview: (atomic: bigint, max: boolean) => void
+  onMax: () => Promise<boolean>; onReview: (atomic: bigint, max: boolean) => Promise<unknown>
   formId: string; amountRef: RefObject<HTMLInputElement | null>
 }) {
   const amountId = useId()
@@ -167,7 +169,7 @@ function DelegateFormView({ info, fmt, ordinaryAtomic, busy, error, delegateForm
   const commission = info.commission?.trim()
   return <form id={formId} className="staking-dialog-form" noValidate onSubmit={(event) => {
     event.preventDefault()
-    if (amount.submit() && validation.atomic !== null) onReview(validation.atomic, form.max)
+    if (amount.submit() && validation.atomic !== null) void onReview(validation.atomic, form.max).then(amount.refused)
   }}>
     <fieldset className="staking-fields" disabled={busy}>
       <div>
@@ -203,7 +205,7 @@ function UnstakeFrom({ entry, choose, addresses, busy, onChooseAddress }: {
 function UnstakeFormView({ entry, fmt, busy, error, unstakeForm: form, onUnstakeForm, onMax, onReview, formId, amountRef }: {
   entry: StakingAddressView; fmt: StakingFormat; busy: boolean; error: string | null
   unstakeForm: AmountForm; onUnstakeForm: (form: AmountForm) => void
-  onMax: () => Promise<boolean>; onReview: (atomic: bigint, max: boolean) => void
+  onMax: () => Promise<boolean>; onReview: (atomic: bigint, max: boolean) => Promise<unknown>
   formId: string; amountRef: RefObject<HTMLInputElement | null>
 }) {
   const amountId = useId()
@@ -213,7 +215,7 @@ function UnstakeFormView({ entry, fmt, busy, error, unstakeForm: form, onUnstake
   const unavailable = busy || entry.stale || available === 0n
   return <form id={formId} className="staking-dialog-form" noValidate onSubmit={(event) => {
     event.preventDefault()
-    if (!unavailable && amount.submit() && validation.atomic !== null) onReview(validation.atomic, form.max)
+    if (!unavailable && amount.submit() && validation.atomic !== null) void onReview(validation.atomic, form.max).then(amount.refused)
   }}>
     <fieldset className="staking-fields" disabled={unavailable}>
       <AmountField id={amountId} label="Amount you receive" ariaLabel={`Amount you receive (${fmt.asset})`} asset={fmt.asset} value={form.amount} max={form.max}

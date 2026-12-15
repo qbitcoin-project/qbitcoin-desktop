@@ -63,7 +63,9 @@ describe('delegation preparation and persistence', () => {
   it.each(['100000', '10000000'])('respects an optional source filter, minimum of %s atomic units, maturity and maximum including the marked output fee', async (minimumAtomic) => {
     const f = stakingFixture({ profiles: [{ ...stakingProfile, minimumAtomic }] })
     await expect(f.service.buildFunding({ ...funding, sourceAddress: 'another address' })).rejects.toThrow()
-    await expect(f.service.buildFunding({ ...funding, amountAtomic: (BigInt(minimumAtomic) - 1n).toString() })).rejects.toThrow(/at least/)
+    await expect(f.service.buildFunding({ ...funding, amountAtomic: (BigInt(minimumAtomic) - 1n).toString() })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: expect.stringMatching(/at least/) })
+    await expect(f.service.buildFunding({ ...funding, amountAtomic: '1e3' })).rejects.toMatchObject({ field: 'amount', message: 'Enter a valid staking amount and algorithm.' })
+    await expect(f.service.buildFunding({ ...funding, amountAtomic: '9'.repeat(20) })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Not enough balance to cover this amount plus the network fee.' })
     const minimumPreview = await f.service.buildFunding({ ...funding, amountAtomic: minimumAtomic })
     expect(minimumPreview.amountAtomic).toBe(minimumAtomic)
     expect(BigInt(minimumPreview.amountAtomic) + BigInt(minimumPreview.feeAtomic) + BigInt(minimumPreview.changeAtomic)).toBe(200000000n)
@@ -294,6 +296,9 @@ describe('owner return and recovery', () => {
 
   it('returns all selected coins minus fee through a verifiable owner witness to an ordinary address', async () => {
     const f = await funded()
+    // A typed amount the coins cannot cover is a refusal of the amount field.
+    await expect(f.service.buildWithdrawal({ address: f.address, amountAtomic: '9'.repeat(20) })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Not enough balance to cover this amount plus the network fee.' })
+    await expect(f.service.buildWithdrawal({ address: f.address, amountAtomic: 'x' })).rejects.toMatchObject({ name: 'FieldInputError', field: 'amount', message: 'Enter a valid unstake amount.' })
     const draft = await f.service.buildWithdrawal({ address: f.address, amountAtomic: '0', max: true })
     expect(draft.destination).toBe(f.key.address)
     expect(draft.eligibleAt).toBeLessThan(Date.now() / 1000)
