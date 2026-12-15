@@ -109,12 +109,14 @@ export function Coins({ onSendSelected }: { onSendSelected: (outpoints: string[]
   return (
     <Screen>
       <div className="coins">
+        <section aria-label="Totals">
         <dl className="coin-stats">
           <StatCard label="Spendable" value={formatNative(spendableTotal.toString())} unit />
           {maturingTotal > 0n && <StatCard label="Maturing" value={formatNative(maturingTotal.toString())} unit />}
           <StatCard label="Frozen" value={formatNative(frozenTotal.toString())} unit tone="frozen" icon={<SnowIcon size={13} />} />
           <StatCard label="Coins" value={String(nativeCoins.length)} narrow />
         </dl>
+        </section>
 
         <div className="coin-controls">
           <div className="coin-filters" role="group" aria-label="Filter coins">

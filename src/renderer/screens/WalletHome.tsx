@@ -6,6 +6,7 @@ import { KeyOwnerBadge } from '../components/KeyOwnerBadge'
 import { formatNative, formatToken, historyAmount, shortHash } from '../lib/format'
 import { useActiveWallet, useAssetLabel, useHistory, useSummary, useTokens } from '../lib/walletData'
 import { AtomIcon, Button, ChevRightIcon, ReceiveIcon, Screen, SendIcon, TokenGlyph } from '../ui'
+import './WalletHome.css'
 
 // Unlocked dashboard: a balance hero + quick actions + recent activity, matching
 // the design's exact spec. Reads come from the shared wallet-data cache (served
@@ -29,9 +30,9 @@ export function WalletHome({ onSend, onReceive, onReceiveFalcon, onSeeAll, onSen
         <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', justifyContent: 'center', flexWrap: 'wrap' }}>
           {/* Main column: balance hero + recent activity */}
           <div style={{ flex: '1 1 0', minWidth: 380, width: '100%' }}>
-            <div style={{ background: 'radial-gradient(135% 150% at 0% 0%, color-mix(in srgb, var(--primary) 20%, var(--card)) 0%, var(--card) 52%)', border: '1px solid var(--border)', borderRadius: 18, padding: '26px 28px 24px' }}>
-              <div style={{display: 'flex', justifyContent: 'space-between', gap: 8}}>
-                <div style={{ fontSize: 13, color: 'var(--ink-500)', fontWeight: 500 }}>Total balance</div>
+            <section className="wallet-hero" aria-labelledby="wallet-balance-title">
+              <div className="wallet-hero-head">
+                <h2 id="wallet-balance-title" className="wallet-hero-title">Total balance</h2>
                 <KeyOwnerBadge wallet={activeWallet} />
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
@@ -60,7 +61,7 @@ export function WalletHome({ onSend, onReceive, onReceiveFalcon, onSeeAll, onSen
                 </Button>
                 {onStake !== undefined && <Button variant="secondary" onClick={onStake}>Staking</Button>}
               </div>
-            </div>
+            </section>
 
             {error !== undefined && (
               <div className="field-hint field-hint--error" style={{ marginTop: 14 }}>
@@ -69,10 +70,10 @@ export function WalletHome({ onSend, onReceive, onReceiveFalcon, onSeeAll, onSen
             )}
 
             {/* Recent activity */}
-            <div style={{ marginTop: 20, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-              <div style={{ display: 'flex', alignItems: 'center', padding: '15px 18px 13px' }}>
-                <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--ink-900)' }}>Recent activity</span>
-                <button type="button" onClick={onSeeAll} style={{ border: 'none', background: 'transparent', color: 'var(--primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '2px 4px' }}>
+            <section className="wallet-card wallet-card--activity" aria-labelledby="wallet-activity-title">
+              <div className="wallet-card-head">
+                <h2 id="wallet-activity-title" className="wallet-card-title">Recent activity</h2>
+                <button type="button" className="wallet-card-link" onClick={onSeeAll}>
                   View all
                 </button>
               </div>
@@ -81,33 +82,35 @@ export function WalletHome({ onSend, onReceive, onReceiveFalcon, onSeeAll, onSen
               {history?.slice(0, 6).map((tx) => (
                 <ActivityRow key={tx.txid} tx={tx} onOpen={() => setOpenTx(tx)} />
               ))}
-            </div>
+            </section>
           </div>
 
           {/* Aside: tokens + post-quantum card (wraps below on narrow widths) */}
           <div style={{ width: 320, flex: 'none', display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* Only real tokens - the native coin lives in the hero */}
             {tokens !== undefined && tokens.length > 0 && (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
-                <div style={{ padding: '15px 18px 13px', fontSize: 13, fontWeight: 600, color: 'var(--ink-900)' }}>Tokens</div>
+              <section className="wallet-card" aria-labelledby="wallet-tokens-title">
+                <div className="wallet-card-head">
+                  <h2 id="wallet-tokens-title" className="wallet-card-title">Tokens</h2>
+                </div>
                 {tokens.map((t) => (
                   <TokenRow key={t.id} token={t} onSend={() => onSendToken(t)} />
                 ))}
-              </div>
+              </section>
             )}
 
-            {hasFalcon && <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                <span style={{ width: 36, height: 36, flex: 'none', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--pq-soft)', color: 'var(--pq)' }}>
+            {hasFalcon && <section className="wallet-card wallet-card--pq" aria-labelledby="wallet-pq-title">
+              <div className="wallet-pq-head">
+                <span className="wallet-pq-icon">
                   <AtomIcon size={20} />
                 </span>
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-900)' }}>{delegated ? 'Falcon-512 owner' : 'Post-quantum secure'}</div>
+                <h2 id="wallet-pq-title" className="wallet-pq-title">{delegated ? 'Falcon-512 owner' : 'Post-quantum secure'}</h2>
               </div>
               <p style={{ fontSize: 13, color: 'var(--ink-500)', lineHeight: 1.55, margin: '13px 0 0' }}>{delegated ? 'Your owner key uses Falcon-512 signatures. The delegate has separate permission to stake this address.' : 'Your keys are protected by Falcon-512 signatures — safe against future quantum attacks.'}</p>
               <button type="button" onClick={onReceiveFalcon} style={{ marginTop: 14, border: 'none', background: 'transparent', color: 'var(--pq)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
                 {delegated ? 'View your delegated address →' : 'View your Falcon address →'}
               </button>
-            </div>}
+            </section>}
           </div>
         </div>
       </div>

@@ -112,3 +112,23 @@ test('the copy button of an address reports the copy in its hint', async () => {
     await expect(page.locator('[data-live-region]')).toHaveText(/^Copied/)
   } finally { await app.close() }
 })
+
+test('Wallet, Receive and Coins have a heading or a name for each block', async () => {
+  const { app, page } = await launchWalletUi()
+  try {
+    const main = page.getByRole('main')
+    const nav = page.getByRole('navigation', { name: 'Primary' })
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Total balance', 'Recent activity', 'Tokens', 'Post-quantum secure'])
+    for (const name of ['Total balance', 'Recent activity', 'Tokens', 'Post-quantum secure']) {
+      await expect(main.getByRole('region', { name, exact: true })).toHaveCount(1)
+    }
+    await expect(main.getByRole('region', { name: 'Tokens', exact: true }).getByRole('button')).toHaveCount(1)
+
+    await nav.getByRole('button', { name: 'Receive', exact: true }).click()
+    await expect(main.getByRole('region', { name: 'Receiving address', exact: true }).getByRole('button', { name: 'Copy address', exact: true })).toHaveCount(2)
+
+    await nav.getByRole('button', { name: 'Coins', exact: true }).click()
+    await expect(main.getByRole('region', { name: 'Totals', exact: true }).getByRole('term')).toHaveText(['Spendable', 'Frozen', 'Coins'])
+    await expect(main.getByRole('list', { name: 'Coins', exact: true })).toHaveCount(1)
+  } finally { await app.close() }
+})

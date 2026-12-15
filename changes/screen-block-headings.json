@@ -1,0 +1,7 @@
+{
+  "id": "screen-block-headings",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Blocks on Wallet, Receive and Coins now have headings or names for screen readers."
+}

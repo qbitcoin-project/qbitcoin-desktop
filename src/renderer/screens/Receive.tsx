@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useId, useState } from 'react'
 import { copyText, useCopy } from '../lib/useCopy'
+import './Receive.css'
 import type { AddressAlgo, ReceiveAddressEntry } from '../../shared/protocol'
 import { wallet } from '../lib/wallet'
 import { useWallets } from '../lib/walletData'
@@ -91,7 +92,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
           />
         )}
         <SegmentedPanel tabs={singleKey ? undefined : algoTabs} value={algo}>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+        <section className="receive-card" aria-label="Receiving address">
           {/* Reserve the badge's height in both modes so the QR never jumps. */}
           {singleKey ? <div style={{ alignSelf: 'flex-start' }}><KeyOwnerBadge wallet={activeWallet} /></div> : <div style={{ alignSelf: 'flex-start', visibility: pq ? 'visible' : 'hidden' }}>
             <Pill tone="pq" icon={<AtomIcon size={13} />}>
@@ -135,7 +136,7 @@ export function Receive({ initialAlgo = 'ecdsa' }: { initialAlgo?: AddressAlgo }
               </Button>
             </div>
           )}
-        </div>
+        </section>
 
         {singleKey && (
           <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-500)', lineHeight: 1.5, textAlign: 'center' }}>
