@@ -450,6 +450,50 @@ button {
   position-area: block-end;
   position-try-fallbacks: flip-block, block-end span-inline-start, block-end span-inline-end, inline-end;
 }
+.hint--value {
+  max-width: 320px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.copy-value {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: text;
+}
+.copy-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-500);
+  cursor: pointer;
+}
+.copy-button:hover:not(:disabled) {
+  background: var(--card-el);
+}
+.copy-button[data-copy='copied'],
+.copy-value[data-copy='copied'] {
+  color: var(--success);
+}
+.copy-button[data-copy='failed'],
+.copy-value[data-copy='failed'] {
+  color: var(--danger);
+}
 .nav-item + .hint {
   position-area: inline-end;
   position-try-fallbacks: block-end;

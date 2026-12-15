@@ -5,6 +5,7 @@ import type { DowngradeEpisodeIpcView, DowngradePlanView, UpgradeConvertRequest,
 import { brand } from '../brand'
 import { UpgradeConversionRow } from '../components/UpgradeConversionRow'
 import { formatToken } from '../lib/format'
+import { copyText, useCopy } from '../lib/useCopy'
 import { wallet } from '../lib/wallet'
 import { validateAmount } from '../lib/amountValidation'
 import { useFieldErrors } from '../lib/useFieldErrors'
@@ -60,7 +61,8 @@ export function Convert() {
   const [load, setLoad] = useState<StatusLoad>('pending')
   // BTC-side sync state of the node: synced flag + headers/scanned heights.
   // null = unknown / not reported (old node, unreachable).
-  const [copied, setCopied] = useState(false)
+  const copy = useCopy()
+  const copied = copy.result()
 
   // Compose state.
   const [convertAll, setConvertAll] = useState(true)
@@ -265,13 +267,6 @@ export function Convert() {
     refresh()
   }
 
-  const copyAddress = (): void => {
-    if (address === null) return
-    void navigator.clipboard.writeText(address)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
   const confirmedSat = status?.confirmedBalanceSat ?? '0'
   const pendingSat = status?.pendingBalanceSat ?? '0'
   const availableSat = (BigInt(confirmedSat) + BigInt(pendingSat)).toString()
@@ -368,9 +363,9 @@ export function Convert() {
                 <div className="convert-deposit-main">
                   <code className="convert-address">{address}</code>
                   <div className="convert-deposit-actions">
-                    <Button variant="secondary" size="sm" onClick={copyAddress}>
-                      {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                      {copied ? 'Copied' : 'Copy address'}
+                    <Button variant="secondary" size="sm" onClick={(event) => { if (address !== null) copy.write(address, event.currentTarget) }}>
+                      {copied === 'copied' ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                      {copyText(copied, 'Copy address')}
                     </Button>
                   </div>
                 </div>
@@ -506,8 +501,9 @@ export function Convert() {
                 <CheckIcon size={18} /> Conversion transaction sent
               </div>
               <CopyValue
+                label="Copy transaction ID"
                 text={txid}
-                style={{ display: 'block', padding: '8px 10px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--border)', fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-900)', wordBreak: 'break-all' }}
+                className="convert-txid"
               />
               <div style={{ fontSize: 12.5, color: 'var(--ink-500)', lineHeight: 1.5 }}>
                 {nativeLabel} will appear on your address after the {src} transaction has 6 confirmations plus a
@@ -554,7 +550,7 @@ export function Convert() {
             </button>
           ) : returnResult !== null ? (
             <div style={{ fontSize: 12.5, color: 'var(--success)' }}>
-              Returned — txid <CopyValue text={returnResult} style={{ fontFamily: 'var(--mono)' }} />
+              Returned — txid <CopyValue label="Copy transaction ID" text={returnResult} style={{ fontFamily: 'var(--mono)' }} />
             </div>
           ) : (
             <form noValidate onSubmit={submit(doReturn)}>
@@ -677,8 +673,9 @@ export function Convert() {
                     once the service commits to it.
                   </div>
                   <CopyValue
+                    label="Copy transaction ID"
                     text={downTxid}
-                    style={{ display: 'block', padding: '8px 10px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--border)', fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-900)', wordBreak: 'break-all' }}
+                    className="convert-txid"
                   />
                   <Button
                     variant="secondary"
@@ -711,6 +708,7 @@ export function Convert() {
                         )}
                       </div>
                       <CopyValue
+                        label="Copy transaction ID"
                         text={e.freezeTxid}
                         style={{ display: 'block', fontSize: 11, color: 'var(--ink-500)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                       />

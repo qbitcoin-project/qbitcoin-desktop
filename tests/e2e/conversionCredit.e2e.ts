@@ -45,6 +45,6 @@ test('a received conversion without a configured native explorer retains credit 
     await expect(history.getByText(`2.5 ${nativeLabel}`, { exact: true })).toBeVisible()
     await expect(history.getByText('native-conversion-destination', { exact: true })).toBeVisible()
     await expect(history.getByRole('link')).toHaveCount(0)
-    await expect(history.getByRole('button', { name: 'cccccccc…cccccc' })).toBeVisible()
+    await expect(history.getByRole('button', { name: 'Copy transaction ID', exact: true })).toHaveText('cccccccc…cccccc')
   } finally { await app.close() }
 })

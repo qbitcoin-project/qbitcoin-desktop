@@ -10,7 +10,7 @@ import { useFieldErrors } from '../lib/useFieldErrors'
 import { DelegationNotice } from '../components/DelegationNotice'
 import { coinSelectionShort, isInsufficientFundsError } from '../lib/sendValidation'
 import { invalidate, setContacts as cacheSetContacts, useActiveWallet, useAddressPlaceholder, useAssetLabel, useCoins, useContacts, useTokens, useSummary } from '../lib/walletData'
-import { Alert, AlertIcon, Button, CheckIcon, ChevDownIcon, ChevRightIcon, CoinsIcon, ContactDialog, ContactIcon, CopyIcon, ErrorMessage, EyeIcon, Pill, PlusIcon, Screen, TextField } from '../ui'
+import { Alert, AlertIcon, Button, CheckIcon, ChevDownIcon, ChevRightIcon, CoinsIcon, ContactDialog, ContactIcon, CopyButton, ErrorMessage, EyeIcon, Pill, PlusIcon, Screen, TextField } from '../ui'
 import './Send.css'
 
 // Send flow: form → review (built + held in main) → sending (sign + broadcast) →
@@ -35,7 +35,6 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
   const [asset, setAsset] = useState<TokenBalance | null>(token)
   const [assetMenuOpen, setAssetMenuOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
   const [formFee, setFormFee] = useState<string | null>(null)
   const [feeLoading, setFeeLoading] = useState(false)
@@ -260,12 +259,6 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
       invalidate('summary', 'history', 'coins')
       setStage('failed')
     }
-  }
-
-  function copyTxid(): void {
-    void navigator.clipboard.writeText(txid)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
   }
 
   // A watch-only wallet has no keys, so there's nothing to sign with — the Send pane
@@ -664,14 +657,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
               <div style={{ fontSize: 11, color: 'var(--ink-500)' }}>Transaction ID</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontFamily: 'var(--mono)', color: 'var(--ink-700)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{txid}</span>
-                <button
-                  type="button"
-                  onClick={copyTxid}
-                  aria-label="Copy transaction ID"
-                  style={{ flex: 'none', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', borderRadius: 8, color: copied ? 'var(--success)' : 'var(--ink-500)', cursor: 'pointer' }}
-                >
-                  {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                </button>
+                <CopyButton text={txid} label="Copy transaction ID" />
               </div>
             </div>
             <Button size="cta" fullWidth onClick={onDone} style={{ marginTop: 18 }}>

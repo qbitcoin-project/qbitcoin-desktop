@@ -2,10 +2,10 @@ import { useId, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'reac
 
 // A hint shown when its trigger is hovered or focused. The browser opens and
 // closes it (interest invokers) and anchors it to the trigger.
-export function useHint(text: string | undefined): readonly [trigger: object, hint: ReactNode] {
+export function useHint(text: string | undefined, variant?: string): readonly [trigger: object, hint: ReactNode] {
   const id = useId()
   if (text === undefined) return [{}, null]
-  return [{ interestfor: id }, <span id={id} className="hint" {...({ popover: 'hint' } as object)}>{text}</span>]
+  return [{ interestfor: id }, <span id={id} className={variant === undefined ? 'hint' : `hint ${variant}`} {...({ popover: 'hint' } as object)}>{text}</span>]
 }
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'title'> {

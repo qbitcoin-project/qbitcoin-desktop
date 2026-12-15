@@ -1,33 +1,42 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
+import { copyText, useCopy } from '../lib/useCopy'
+import { IconButton, useHint } from './IconButton'
+import { AlertIcon, CheckIcon, CopyIcon } from './icons'
 
-/**
- * Click/Enter-to-copy text. The DOM carries the FULL value (title shows it
- * too), so hover reveals it and a click never copies a shortened display
- * string; a brief "Copied" flash confirms. Shared by the tx drawer's
- * identifiers and the Convert flow's txids.
- */
-export function CopyValue({ text, display, style }: { text: string; display?: string; style?: CSSProperties }) {
-  const [copied, setCopied] = useState(false)
-  const copy = (): void => {
-    void navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1200)
-  }
+// A value that is copied when pressed. `label` names the action ("Copy
+// address"); the full value is the button's description, and its hint when a
+// shortened `display` is shown instead.
+export function CopyValue({ text, display, label, className, style }: { text: string; display?: string; label: string; className?: string; style?: CSSProperties }) {
+  const copy = useCopy()
+  const result = copy.result()
+  const [trigger, hint] = useHint(display !== undefined && display !== text ? text : undefined, 'hint--value')
   return (
-    <span
-      role="button"
-      tabIndex={0}
-      title={copied ? 'Copied' : `${text}\n(click to copy)`}
-      onClick={copy}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          copy()
-        }
-      }}
-      style={{ ...style, cursor: 'pointer', color: copied ? 'var(--success)' : style?.color }}
-    >
-      {copied ? 'Copied' : (display ?? text)}
-    </span>
+    <>
+      <button
+        type="button"
+        className={className === undefined ? 'copy-value' : `copy-value ${className}`}
+        data-copy={result ?? undefined}
+        aria-label={label}
+        aria-description={text}
+        onClick={(event) => copy.write(text, event.currentTarget)}
+        style={style}
+        {...trigger}
+      >
+        {copyText(result, display ?? text)}
+      </button>
+      {hint}
+    </>
+  )
+}
+
+// An icon-only button that copies `text`; `label` names what is copied.
+export function CopyButton({ text, label, size = 16, disabled }: { text: string | null; label: string; size?: number; disabled?: boolean }) {
+  const copy = useCopy()
+  const result = copy.result()
+  return (
+    <IconButton className="copy-button" data-copy={result ?? undefined} label={label} hint={copyText(result, 'Copy')} disabled={disabled}
+      onClick={(event) => { if (text !== null) copy.write(text, event.currentTarget) }}>
+      {result === 'copied' ? <CheckIcon size={size} /> : result === 'failed' ? <AlertIcon size={size} /> : <CopyIcon size={size} />}
+    </IconButton>
   )
 }

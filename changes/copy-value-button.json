@@ -1,0 +1,7 @@
+{
+  "id": "copy-value-button",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Copyable addresses and IDs are now real buttons that say what they copy and report a failed copy."
+}

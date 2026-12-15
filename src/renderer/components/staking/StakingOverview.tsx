@@ -249,14 +249,14 @@ function AddressExtras({ entry, fmt, busy, onTokens, feedback }: Actions & { ent
       <div className="staking-details-body">
         {/* Label above value, so long addresses use the full width of a narrow card. */}
         <dl className="staking-detail-grid">
-          <div className="staking-detail staking-detail--wide"><dt>Staking address</dt><dd className="staking-code"><CopyValue text={entry.address} /></dd></div>
+          <div className="staking-detail staking-detail--wide"><dt>Staking address</dt><dd className="staking-code"><CopyValue label="Copy staking address" text={entry.address} /></dd></div>
           <div className="staking-detail"><dt>Confirmed</dt><dd>{entry.stale ? 'Refresh required' : fmt.money(entry.confirmedAtomic)}</dd></div>
           <div className="staking-detail"><dt>Pending</dt><dd>{entry.stale ? 'Refresh required' : fmt.money(entry.pendingAtomic)}</dd></div>
           <div className="staking-detail"><dt>Mature</dt><dd>{entry.stale ? 'Refresh required' : fmt.money(entry.matureAtomic)}<span className="staking-note-line">before freezes and reservations</span></dd></div>
           <div className="staking-detail"><dt>Last stake</dt><dd>{entry.lastStakeAt === undefined ? 'Not observed' : dateTime(entry.lastStakeAt * 1000)}</dd></div>
           <div className="staking-detail"><dt>Last reward</dt><dd>{entry.lastRewardAtomic === undefined ? entry.rewardUnknown === true ? 'Unknown: incomplete history' : 'Not observed' : fmt.money(entry.lastRewardAtomic)}</dd></div>
-          <div className="staking-detail staking-detail--wide"><dt>Your owner ID</dt><dd className="staking-code"><CopyValue text={entry.ownerPubkeyhash} /></dd></div>
-          <div className="staking-detail staking-detail--wide"><dt>Service ID</dt><dd className="staking-code"><CopyValue text={entry.delegatePubkeyhash} /></dd></div>
+          <div className="staking-detail staking-detail--wide"><dt>Your owner ID</dt><dd className="staking-code"><CopyValue label="Copy owner ID" text={entry.ownerPubkeyhash} /></dd></div>
+          <div className="staking-detail staking-detail--wide"><dt>Service ID</dt><dd className="staking-code"><CopyValue label="Copy service ID" text={entry.delegatePubkeyhash} /></dd></div>
         </dl>
         <p className="staking-muted">“Updated” means the wallet read the blockchain. It doesn’t confirm that the service has started staking. Frozen coins can be managed in Coins; reserved coins wait for their operation in Activity.</p>
       </div>

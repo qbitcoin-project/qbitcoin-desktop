@@ -242,7 +242,7 @@ function ReviewView({ preview, info, fmt, error, stepRef }: {
       <dt>Network</dt><dd>{info.network === 'testnet' ? 'Testnet' : 'Mainnet'}</dd>
       <dt>Owner key</dt><dd>{algoLabel(preview.algo)}</dd>
       <dt>From</dt><dd className={/\s/.test(preview.sourceLabel) ? undefined : 'staking-code'}>{preview.sourceLabel}</dd>
-      <dt>{funding ? 'Delegation address' : 'Ordinary return address'}</dt><dd className="staking-code"><CopyValue text={preview.destination} /></dd>
+      <dt>{funding ? 'Delegation address' : 'Ordinary return address'}</dt><dd className="staking-code"><CopyValue label={funding ? 'Copy delegation address' : 'Copy return address'} text={preview.destination} /></dd>
       <dt>{funding ? 'Delegate' : 'You receive'}</dt><dd className="staking-strong">{token ? fmt.token(preview.tokenId!, preview.tokenAmountAtomic!) : fmt.money(preview.amountAtomic)}</dd>
       <dt>Network fee</dt><dd>{fmt.money(preview.feeAtomic)}</dd>
       {(funding || token) && preview.changeAtomic !== '0' && <><dt>Ordinary change</dt><dd>{fmt.money(preview.changeAtomic)}</dd></>}
@@ -277,6 +277,6 @@ function ResultView({ result, preview, operations, stepRef }: {
     <h3>{title} {RESULT_VERB[state]}</h3>
     <Alert variant={feedback.variant}>{feedback.text}</Alert>
     {op?.message !== undefined && <p className="staking-op-message">{op.message}</p>}
-    {txid !== undefined && <p className="staking-muted">Transaction <CopyValue text={txid} display={shortHash(txid)} /></p>}
+    {txid !== undefined && <p className="staking-muted">Transaction <CopyValue label="Copy transaction ID" text={txid} display={shortHash(txid)} /></p>}
   </section>
 }

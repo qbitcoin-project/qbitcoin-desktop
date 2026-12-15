@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { AddressAlgo, HistoryItem, TxDetail, TxIoEntry } from '../../shared/protocol'
 import { brand } from '../brand'
+import { copyText, useCopy } from '../lib/useCopy'
 import { formatNative, formatToken, historyAmount, shortHash, tokenLabels, transactionFeeDisplay } from '../lib/format'
 import { useAdvancedMode } from '../lib/prefs'
 import { disassembleScript } from '../lib/script'
@@ -29,7 +30,8 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
   // appear here immediately as well as in the activity list.
   const { data: history } = useHistory()
   const note = (history?.items.find((item) => item.txid === tx.txid) ?? tx).label
-  const [copied, setCopied] = useState(false)
+  const copy = useCopy()
+  const copied = copy.result()
   const advanced = useAdvancedMode()
   // For labelling amounts and upgrade-coinbase provenance with the right
   // tickers (both are per-network).
@@ -74,12 +76,6 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
       return `${formatToken(e.tokenAmountAtomic ?? '0', t?.decimals ?? 6)} ${t !== undefined ? tokenLabels(t).ticker : 'Token'}`
     }
     return `${formatNative(e.amountAtomic)} ${asset}`
-  }
-
-  function copyTxid(): void {
-    void navigator.clipboard.writeText(tx.txid)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -200,7 +196,7 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
               <SummaryRow label="Total out" value={`${formatNative(detail.totalOutAtomic)} ${asset}`} />
               <SummaryRow label={feeLabel} value={feeValue} />
               <SummaryRow label="Size" value={`${String(detail.sizeBytes)} bytes`} />
-              <SummaryRow label="Txid" value={shortHash(tx.txid)} copy={tx.txid} mono />
+              <SummaryRow label="Txid" value={shortHash(tx.txid)} copy={tx.txid} copyLabel="Copy transaction ID" mono />
             </div>
           )}
 
@@ -250,7 +246,7 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
                     first
                   />
                   {detail.downgradeInfo.btcAddress !== undefined ? (
-                    <SummaryRow label="Payout to" value={detail.downgradeInfo.btcAddress} copy={detail.downgradeInfo.btcAddress} mono />
+                    <SummaryRow label="Payout to" value={detail.downgradeInfo.btcAddress} copy={detail.downgradeInfo.btcAddress} copyLabel="Copy payout address" mono />
                   ) : detail.downgradeInfo.btcScriptPubKey !== undefined ? (
                     <SummaryRow label="Payout script" value={shortHash(detail.downgradeInfo.btcScriptPubKey)} copy={detail.downgradeInfo.btcScriptPubKey} mono />
                   ) : null}
@@ -277,7 +273,7 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
                     first
                   />
                   {detail.downgradeInfo.btcBlockHash !== undefined && (
-                    <SummaryRow label="In block" value={shortHash(detail.downgradeInfo.btcBlockHash)} copy={detail.downgradeInfo.btcBlockHash} mono />
+                    <SummaryRow label="In block" value={shortHash(detail.downgradeInfo.btcBlockHash)} copy={detail.downgradeInfo.btcBlockHash} copyLabel="Copy block hash" mono />
                   )}
                 </>
               )}
@@ -303,9 +299,9 @@ export function TxDetailDrawer({ tx, onClose }: { tx: HistoryItem; onClose: () =
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button type="button" onClick={copyTxid} className="content-refresh" style={{ flex: 1, justifyContent: 'center', height: 42 }}>
+            <button type="button" onClick={(event) => copy.write(tx.txid, event.currentTarget)} className="content-refresh" style={{ flex: 1, justifyContent: 'center', height: 42 }}>
               <CopyIcon size={16} />
-              {copied ? 'Copied' : 'Copy txid'}
+              {copyText(copied, 'Copy txid')}
             </button>
             {EXPLORER_TX !== null && (
               <button type="button" onClick={() => window.open(EXPLORER_TX + tx.txid, '_blank', 'noopener')} className="content-refresh" style={{ flex: 1, justifyContent: 'center', height: 42 }}>
@@ -366,6 +362,7 @@ function IoList({
             <span style={{ fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-900)', flex: 'none' }}>{ioText(e)}</span>
             {e.address !== undefined ? (
               <CopyValue
+                label="Copy address"
                 text={e.address}
                 style={{ flex: 1, minWidth: 0, fontSize: 11, color: 'var(--ink-500)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
               />
@@ -423,12 +420,12 @@ function Badge({ text, color, bg }: { text: string; color: string; bg: string })
   return <span style={{ flex: 'none', fontSize: 11, fontWeight: 700, color, background: bg, padding: '2px 6px', borderRadius: 999 }}>{text}</span>
 }
 
-function SummaryRow({ label, value, mono = false, first = false, copy }: { label: string; value: string; mono?: boolean; first?: boolean; copy?: string }) {
+function SummaryRow({ label, value, mono = false, first = false, copy, copyLabel = `Copy ${label.toLowerCase()}` }: { label: string; value: string; mono?: boolean; first?: boolean; copy?: string; copyLabel?: string }) {
   const style: CSSProperties = { fontSize: mono ? 11.5 : 12.5, fontWeight: 600, fontFamily: 'var(--mono)', color: mono ? 'var(--ink-700)' : 'var(--ink-900)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '11px 14px', borderTop: first ? undefined : '1px solid var(--border)' }}>
       <span style={{ fontSize: 12.5, color: 'var(--ink-500)', flex: 'none' }}>{label}</span>
-      {copy !== undefined ? <CopyValue text={copy} display={value} style={style} /> : <span style={style}>{value}</span>}
+      {copy !== undefined ? <CopyValue label={copyLabel} text={copy} display={value} style={style} /> : <span style={style}>{value}</span>}
     </div>
   )
 }
@@ -459,7 +456,7 @@ function IoAdvanced({ e, kind }: { e: TxIoEntry; kind: 'in' | 'out' }) {
       {rows.map((r) => (
         <div key={r.k} style={{ display: 'flex', gap: 8, fontSize: 10.5, fontFamily: 'var(--mono)', lineHeight: 1.5 }}>
           <span style={{ color: 'var(--ink-300)', flex: 'none', width: 74 }}>{r.k}</span>
-          {r.full !== undefined ? <CopyValue text={r.full} display={r.v} style={valueStyle} /> : <span style={valueStyle}>{r.v}</span>}
+          {r.full !== undefined ? <CopyValue label={`Copy ${r.k}`} text={r.full} display={r.v} style={valueStyle} /> : <span style={valueStyle}>{r.v}</span>}
         </div>
       ))}
       {script !== undefined && <ScriptBlock hex={script} />}
@@ -494,7 +491,8 @@ function RawHexSection({ txid }: { txid: string }) {
   const [open, setOpen] = useState(false)
   const [hex, setHex] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const copy = useCopy()
+  const copied = copy.result()
 
   function toggle(): void {
     const next = !open
@@ -504,13 +502,6 @@ function RawHexSection({ txid }: { txid: string }) {
         .then(setHex)
         .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
     }
-  }
-
-  function copy(): void {
-    if (hex === null) return
-    void navigator.clipboard.writeText(hex)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -542,12 +533,12 @@ function RawHexSection({ txid }: { txid: string }) {
               <pre style={{ margin: 0, padding: '10px 12px', maxHeight: 180, overflow: 'auto', fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--ink-700)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{hex}</pre>
               <button
                 type="button"
-                onClick={copy}
+                onClick={(event) => copy.write(hex, event.currentTarget)}
                 // Top separator only — see the note on the "Show all" button.
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '9px 14px', borderWidth: '1px 0 0', borderStyle: 'solid', borderColor: 'var(--border)', background: 'var(--well)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--primary)' }}
               >
                 <CopyIcon size={14} />
-                {copied ? 'Copied' : 'Copy hex'}
+                {copyText(copied, 'Copy hex')}
               </button>
             </>
           )}

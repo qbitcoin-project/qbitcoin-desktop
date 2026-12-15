@@ -64,3 +64,51 @@ test('a hint may be shorter than the name of its button', async () => {
     await expect(page.locator('button[title]')).toHaveCount(0)
   } finally { await app.close() }
 })
+
+test('a copyable value is a button that says what it copies and how it went', async () => {
+  const { app, page } = await launchWalletUi('notes=1')
+  try {
+    await page.locator('.activity-row').click()
+    const drawer = page.getByRole('dialog', { name: 'Transaction detail' })
+    const txid = drawer.getByRole('button', { name: 'Copy transaction ID', exact: true })
+    await expect(txid).toHaveJSProperty('tagName', 'BUTTON')
+    const full = await txid.getAttribute('aria-description')
+    expect(full).not.toBeNull()
+    const shown = await txid.textContent()
+    expect(full!.length).toBeGreaterThan(shown!.length)
+    await expect(drawer.locator('[role="button"]:not(button)')).toHaveCount(0)
+
+    await txid.hover()
+    await expect(page.locator('.hint:popover-open')).toHaveText(full!)
+
+    await txid.focus()
+    await page.keyboard.press('Enter')
+    await expect(txid).toHaveText('Copied')
+    await expect(page.locator('[data-live-region]')).toHaveText(/^Copied/)
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(full)
+    await expect(txid).toHaveText(shown!)
+
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')) })
+    await page.keyboard.press('Enter')
+    await expect(txid).toHaveText('Copy failed')
+    await expect(page.locator('[data-live-region]')).toHaveText(/^Copy failed/)
+    await drawer.getByRole('button', { name: 'Copy txid', exact: true }).click()
+    await expect(drawer.getByRole('button', { name: 'Copy failed', exact: true })).toBeVisible()
+  } finally { await app.close() }
+})
+
+test('the copy button of an address reports the copy in its hint', async () => {
+  const { app, page } = await launchWalletUi()
+  try {
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Receive', exact: true }).click()
+    const copy = page.getByRole('button', { name: 'Copy address', exact: true }).first()
+    await expect(copy).toBeEnabled()
+    await copy.hover()
+    const hint = page.locator('.hint:popover-open')
+    await expect(hint).toHaveText('Copy')
+    await copy.click()
+    await expect(hint).toHaveText('Copied')
+    await expect(copy).toHaveAttribute('data-copy', 'copied')
+    await expect(page.locator('[data-live-region]')).toHaveText(/^Copied/)
+  } finally { await app.close() }
+})

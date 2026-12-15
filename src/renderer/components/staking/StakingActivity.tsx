@@ -107,8 +107,8 @@ function ChainActivityRow({ entry, addresses, fmt, open, onToggle }: {
     <div id={detailsId} className="staking-op-details" hidden={!open}>
       <dl className="staking-facts">
         {algo !== undefined && <><dt>Owner key</dt><dd>{keyName(algo)}</dd></>}
-        <dt>Transaction</dt><dd className="staking-code"><CopyValue text={entry.txid} display={shortHash(entry.txid)} /></dd>
-        <dt>Staking address</dt><dd className="staking-code"><CopyValue text={entry.address} /></dd>
+        <dt>Transaction</dt><dd className="staking-code"><CopyValue label="Copy transaction ID" text={entry.txid} display={shortHash(entry.txid)} /></dd>
+        <dt>Staking address</dt><dd className="staking-code"><CopyValue label="Copy staking address" text={entry.address} /></dd>
         <dt>Balance change</dt><dd>{amount}</dd>
         {entry.tokenChanges.map((token) => <Fragment key={token.id}>
           <dt>Token balance change</dt><dd>{token.amountAtomic === undefined ? `Amount unavailable (${shortHash(token.id)})` : `${BigInt(token.amountAtomic) > 0n ? '+' : ''}${fmt.token(token.id, token.amountAtomic)}`}</dd>
@@ -158,7 +158,7 @@ export function StakingActivity({ operations, chainActivity, addresses, info, fm
           <div id={detailsId} className="staking-op-details" hidden={!open}>
             <dl className="staking-facts">
               {algo !== undefined && <><dt>Owner key</dt><dd>{keyName(algo)}</dd></>}
-              <dt>Transaction</dt><dd className="staking-code">{op.txid === undefined ? 'Not signed yet' : <CopyValue text={op.txid} display={shortHash(op.txid)} />}</dd>
+              <dt>Transaction</dt><dd className="staking-code">{op.txid === undefined ? 'Not signed yet' : <CopyValue label="Copy transaction ID" text={op.txid} display={shortHash(op.txid)} />}</dd>
               <dt>Network fee</dt><dd>{fmt.money(op.feeAtomic)}</dd>
               {op.eligibleAt !== undefined && op.eligibleAt * 1000 > Date.now() && <><dt>Earliest confirmation</dt><dd>{dateTime(op.eligibleAt * 1000)}</dd></>}
             </dl>

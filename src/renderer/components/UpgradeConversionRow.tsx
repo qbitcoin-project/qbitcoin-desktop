@@ -48,10 +48,10 @@ export function UpgradeConversionRow({ episode, sourceLabel, nativeLabel, source
                 <> · <time dateTime={new Date(credit.blockTime * 1000).toISOString()}>{new Date(credit.blockTime * 1000).toLocaleString()}</time></>
               )}
             </div>
-            <div>To <CopyValue text={credit.address} style={{ fontFamily: 'var(--mono)', overflowWrap: 'anywhere' }} /></div>
+            <div>To <CopyValue label="Copy address" text={credit.address} style={{ fontFamily: 'var(--mono)', overflowWrap: 'anywhere' }} /></div>
           </>
         )}
-        <div>{credit !== null ? nativeLabel : sourceLabel} transaction: <CopyValue text={txid} display={shortHash(txid)} style={{ fontFamily: 'var(--mono)' }} /></div>
+        <div>{credit !== null ? nativeLabel : sourceLabel} transaction: <CopyValue label="Copy transaction ID" text={txid} display={shortHash(txid)} style={{ fontFamily: 'var(--mono)' }} /></div>
       </div>
     </div>
   )
