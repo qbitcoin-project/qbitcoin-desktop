@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.10.1 — 2026-12-15
+
+### Changed
+
+- An invalid address is now reported under its field instead of above the button.
+- Coins now names each coin's controls and shows why a coin cannot be selected.
+- Buttons, fields and switches now have clearer outlines in both themes.
+- Copyable addresses and IDs are now real buttons that say what they copy and report a failed copy.
+- Icon buttons now show their hint on keyboard focus as well as on hover.
+- A recovery phrase, watch source, node URL or amount the wallet refuses is now reported under its field.
+- Blocks on Wallet, Receive and Coins now have headings or names for screen readers.
+- A staking amount the wallet refuses is now reported under its field.
+
+### Fixed
+
+- Review send no longer slows down in wallets with a long history.
+- Editing a contact with an invalid address no longer removes the contact.
+
 ## 1.10.0 — 2026-12-13
 
 ### Added
