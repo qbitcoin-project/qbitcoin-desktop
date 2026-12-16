@@ -209,7 +209,7 @@
 .staking-amount-asset { flex: none; font-size: 14px; font-weight: 600; color: var(--ink-500); }
 .staking-amount-max {
   flex: none; min-width: 48px; height: 30px; padding: 0 12px; border-radius: 8px;
-  border: 1px solid var(--border-s); background: transparent; color: var(--primary);
+  border: 1px solid var(--border-control); background: transparent; color: var(--primary);
   font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }

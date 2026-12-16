@@ -12,12 +12,12 @@
 .send-asset { font-size: 14px; font-weight: 600; color: var(--ink-500); }
 .send-asset-pick {
   flex: none; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px; border-radius: 8px;
-  border: 1px solid var(--border-s); background: transparent; color: var(--ink-900); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--border-control); background: transparent; color: var(--ink-900); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .send-asset-pick > span { display: flex; color: var(--ink-500); }
 .send-max {
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; height: 30px; padding: 0 12px;
-  border-radius: 8px; border: 1px solid var(--border-s); background: transparent; color: var(--primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--border-control); background: transparent; color: var(--primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .send-max[aria-pressed='true'] { background: var(--primary-soft); }
 .send-max:disabled { cursor: default; }

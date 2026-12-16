@@ -50,20 +50,12 @@ export function Activity() {
     <Screen>
       <div style={{ padding: 40, maxWidth: 720, width: '100%', margin: '0 auto' }}>
         {/* Direction filters */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 18, flexWrap: 'wrap' }}>
-          {FILTERS.map(([key, label]) => {
-            const active = filter === key
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                style={{ padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 500, cursor: 'pointer', border: active ? '1px solid transparent' : '1px solid var(--border-s)', background: active ? 'var(--primary)' : 'transparent', color: active ? 'var(--on-primary)' : 'var(--ink-700)' }}
-              >
-                {label}
-              </button>
-            )
-          })}
+        <div className="filter-chips" role="group" aria-label="Filter transactions">
+          {FILTERS.map(([key, label]) => (
+            <button key={key} type="button" className="filter-chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {label}
+            </button>
+          ))}
         </div>
 
         {error !== undefined && (

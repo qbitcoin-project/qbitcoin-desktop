@@ -78,8 +78,12 @@ test('a copyable value is a button that says what it copies and how it went', as
     expect(full!.length).toBeGreaterThan(shown!.length)
     await expect(drawer.locator('[role="button"]:not(button)')).toHaveCount(0)
 
-    await txid.hover()
-    await expect(page.locator('.hint:popover-open')).toHaveText(full!)
+    // The drawer slides in, so a first hover can land where the button no longer is.
+    await expect(async () => {
+      await page.mouse.move(0, 0)
+      await txid.hover()
+      await expect(page.locator('.hint:popover-open')).toHaveText(full!, { timeout: 2000 })
+    }).toPass()
 
     await txid.focus()
     await page.keyboard.press('Enter')

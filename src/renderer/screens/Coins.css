@@ -60,22 +60,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.coin-filter {
-  padding: 7px 13px;
-  border: 1px solid var(--border-s);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-700);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.coin-filter[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--primary);
-  color: var(--on-primary);
-}
 .field-wrap.coin-search {
   min-width: 200px;
   height: 38px;
@@ -214,7 +198,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   background: transparent;
   color: var(--ink-500);

@@ -121,7 +121,7 @@ export function Coins({ onSendSelected }: { onSendSelected: (outpoints: string[]
         <div className="coin-controls">
           <div className="coin-filters" role="group" aria-label="Filter coins">
             {FILTERS.map(([key, label]) => (
-              <button key={key} type="button" className="coin-filter" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              <button key={key} type="button" className="filter-chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
                 {label}
               </button>
             ))}

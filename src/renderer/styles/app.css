@@ -22,6 +22,7 @@
   --ink-300: #5f5e5a;
   --border: rgba(255, 255, 255, 0.08);
   --border-s: rgba(255, 255, 255, 0.16);
+  --border-control: #757369;
   --pq: #b5aeff;
   --pq-soft: #1f1b40;
   --success: #1d9e75;
@@ -52,6 +53,7 @@
   --ink-300: #b4b2a9;
   --border: rgba(20, 19, 17, 0.1);
   --border-s: rgba(20, 19, 17, 0.18);
+  --border-control: #827f77;
   --pq: #3c3489;
   --pq-soft: #eeedfe;
   --success: #157a5c;
@@ -252,7 +254,7 @@ button {
   height: 38px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--border-s);
+  border: 1px solid var(--border-control);
   background: transparent;
   color: var(--ink-700);
   font-size: 13px;
@@ -276,7 +278,7 @@ button {
   max-width: 220px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--border-s);
+  border: 1px solid var(--border-control);
   background: transparent;
   color: var(--ink-900);
   font-family: inherit;
@@ -411,6 +413,30 @@ button {
 /* Activity history row: subtle hover to signal it opens the explorer. */
 .activity-row:hover {
   background: var(--well);
+}
+
+/* A filter that is on or off, shown as a pill. */
+.filter-chip {
+  padding: 7px 13px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-700);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.filter-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* Coin-control row hover + the faint edit-label pencil. */
@@ -563,7 +589,7 @@ button {
 .btn--secondary {
   background: transparent;
   color: var(--ink-900);
-  border-color: var(--border-s);
+  border-color: var(--border-control);
 }
 .btn--secondary:hover:not(:disabled) {
   background: var(--well);
@@ -590,7 +616,7 @@ button {
   height: 46px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--well);
   color: var(--ink-900);
   font-size: 14px;
@@ -660,7 +686,7 @@ textarea.field {
   height: 46px;
   padding: 0 6px 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--well);
   transition: border-color 0.15s ease;
 }
@@ -856,7 +882,7 @@ textarea.field {
   padding: 3px;
   border: none;
   border-radius: 999px;
-  background: var(--border-s);
+  background: var(--border-control);
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -1108,7 +1134,7 @@ textarea.field {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--border-s);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
   background: transparent;
   color: var(--danger);

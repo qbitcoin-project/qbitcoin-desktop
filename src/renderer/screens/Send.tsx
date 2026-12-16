@@ -534,7 +534,7 @@ export function Send({ onDone, onUnstake, preselected = [], token = null }: { on
                           className="picker-row"
                           style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '10px 10px', borderRadius: 9, cursor: 'pointer', border: 'none', background: 'transparent', textAlign: 'left', fontFamily: 'inherit' }}
                         >
-                          <span style={{ flex: 'none', width: 18, height: 18, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-primary)', border: sel ? 'none' : '1.5px solid var(--border-s)', background: sel ? 'var(--primary)' : 'transparent' }}>{sel && <CheckIcon size={12} />}</span>
+                          <span style={{ flex: 'none', width: 18, height: 18, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-primary)', border: sel ? 'none' : '1.5px solid var(--border-control)', background: sel ? 'var(--primary)' : 'transparent' }}>{sel && <CheckIcon size={12} />}</span>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-900)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>{c.label ?? c.address}</span>

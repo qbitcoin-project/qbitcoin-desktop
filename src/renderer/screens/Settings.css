@@ -63,7 +63,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--border-s);
+  border: 1px solid var(--border-control);
   border-radius: 9px;
   background: transparent;
   color: var(--ink-500);

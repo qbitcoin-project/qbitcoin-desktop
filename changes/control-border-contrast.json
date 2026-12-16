@@ -1,0 +1,7 @@
+{
+  "id": "control-border-contrast",
+  "scope": "shared",
+  "type": "changed",
+  "bump": "patch",
+  "text": "Buttons, fields and switches now have clearer outlines in both themes."
+}
