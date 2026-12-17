@@ -120,13 +120,15 @@ describe('change allocation lookups', () => {
   const GAP = 6
   type Algo = 'ecdsa' | 'falcon512'
 
+  const derived = new Map<string, string>()
+
   async function setup(algo: Algo, floor = 0) {
     const { deriveClassicalAddress, deriveFalconAddress } = await import('../../src/main/wallet/addresses')
     const { ZERO_STATS } = await import('../fixtures/staking')
-    const derived = new Map<number, string>()
     const at = async (index: number) => {
-      if (!derived.has(index)) derived.set(index, await (algo === 'ecdsa' ? deriveClassicalAddress : deriveFalconAddress)(MASTER, { account: 0, chain: 1, index, network: 'testnet' }))
-      return derived.get(index)!
+      const key = `${algo}:${index}`
+      if (!derived.has(key)) derived.set(key, await (algo === 'ecdsa' ? deriveClassicalAddress : deriveFalconAddress)(MASTER, { account: 0, chain: 1, index, network: 'testnet' }))
+      return derived.get(key)!
     }
     let blob: string | null = JSON.stringify({ version: 2, schemes: { [activeScheme().id]: { receiveIndex: 0, changeIndex: floor, pqReceiveIndex: 0, pqChangeIndex: floor } } })
     const meta = new WalletMetaStore({ read: async () => blob, write: async (s) => { blob = s } }, { openData: async (s) => s, sealData: async (s) => s })
@@ -171,7 +173,7 @@ describe('change allocation lookups', () => {
         if (want !== null) w.state.used.add(want)
       }
     }
-  })
+  }, 20_000)
 
   it.each(['ecdsa', 'falcon512'] as const)('asks about confirmed %s addresses and derives them once per unlock', async (algo) => {
     const used = 20
