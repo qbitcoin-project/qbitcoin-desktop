@@ -2,6 +2,63 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "1.10.1",
+      "date": "2026-12-15",
+      "tag": "qbtc-v1.10.1",
+      "origin": "notes",
+      "changes": [
+        {
+          "id": "address-errors-under-fields",
+          "hash": "8279d3f04a5f174478d13c40d906d9488aefca427fc8d304307a383900ece08b"
+        },
+        {
+          "id": "beta-build-plain-exit",
+          "hash": "9bc5348c7ed67a5808d37a176a61407c0fa70effb16ab1adfad3ad87c700014c"
+        },
+        {
+          "id": "change-address-lookup-speed",
+          "hash": "876f2cfd0738a702eb9b6599908b6dd7b896f18eee980c29aecf025eb02895f2"
+        },
+        {
+          "id": "coins-list-accessibility",
+          "hash": "133e7e1f7ee3fe68747afb535ba9145d8bc1e5844371d30632b7493ed7558754"
+        },
+        {
+          "id": "contact-edit-keeps-entry",
+          "hash": "122bd0df0460ee8a77f6c314b06c0cbffc78dc71c75db7fae60c188903bb8105"
+        },
+        {
+          "id": "control-border-contrast",
+          "hash": "e51acd9fdf3e329a88549e9e5265b54a0bb1c7bb8045c99311c837d63e717a85"
+        },
+        {
+          "id": "copy-value-button",
+          "hash": "300ddff21a6b6a610ca27746bbad4d4866a034ffaea0bcbe490fedc324122255"
+        },
+        {
+          "id": "fixed-staking-address-wording",
+          "hash": "b23ae0eb6f305806479b843e9385c69705f9cdec7f32d70bd0dbf0e984da870c"
+        },
+        {
+          "id": "icon-button-hints",
+          "hash": "c904157da88970d72eed4e13872b0cc697ff23b995455a7a74dea270218c82e9"
+        },
+        {
+          "id": "input-errors-under-fields",
+          "hash": "5ccc0d3995b637219461408f68588e704a8fab649eb944555b7131db052abc8d"
+        },
+        {
+          "id": "screen-block-headings",
+          "hash": "c90af9f3270f17c6c51db3f96b67385be7f129ad143d67fbe89f7141850e16a0"
+        },
+        {
+          "id": "staking-amount-refusals",
+          "hash": "04de5b2d99171d8013454c2da937c7160a566fbae7d0940786e311b3b51c21ef"
+        }
+      ],
+      "body": "### Changed\n\n- An invalid address is now reported under its field instead of above the button.\n- Coins now names each coin's controls and shows why a coin cannot be selected.\n- Buttons, fields and switches now have clearer outlines in both themes.\n- Copyable addresses and IDs are now real buttons that say what they copy and report a failed copy.\n- Icon buttons now show their hint on keyboard focus as well as on hover.\n- A recovery phrase, watch source, node URL or amount the wallet refuses is now reported under its field.\n- Blocks on Wallet, Receive and Coins now have headings or names for screen readers.\n- A staking amount the wallet refuses is now reported under its field.\n\n### Fixed\n\n- Review send no longer slows down in wallets with a long history.\n- Editing a contact with an invalid address no longer removes the contact."
+    },
+    {
       "version": "1.10.0",
       "date": "2026-12-13",
       "tag": "qbtc-v1.10.0",
